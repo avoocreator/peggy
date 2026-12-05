@@ -550,7 +550,7 @@ html.capture, html.capture body, html.capture #root { background: transparent !i
 .cs-field input[type=color] { width: 100%; height: 28px; border: 2px solid var(--line); border-radius: 8px; padding: 1px; background: var(--paper); cursor: pointer; }
 
 /* ---------- permanent floating macOS pegboard dock ---------- */
-.macdock { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 62; pointer-events: auto; user-select: none; }
+.macdock { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%) scale(var(--dock-scale, 1)); transform-origin: bottom center; z-index: 62; pointer-events: auto; user-select: none; transition: transform 140ms ease; }
 .md-tray { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 14px 7px; border-radius: 22px; border: var(--stroke) solid var(--line); background: color-mix(in srgb, var(--paper) 90%, transparent); background-image: var(--paper-noise); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 12px 26px -10px rgba(0,0,0,.38), 3px 5px 0 var(--shadow); }
 .md-bolt { width: 8px; height: 8px; border-radius: 50%; background: var(--board-hole); border: 1.5px solid var(--line); box-shadow: inset 0 1px 0 var(--board-hole-hi); flex: none; opacity: .85; }
 .md-row { display: flex; align-items: flex-end; gap: 4px; height: 54px; }
@@ -573,3 +573,59 @@ html.capture, html.capture body, html.capture #root { background: transparent !i
 .md-acts button { width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--line); background: var(--paper); color: var(--text); font-size: 9.5px; line-height: 1; padding: 0; display: grid; place-items: center; box-shadow: 1px 2px 0 var(--shadow); }
 .md-acts button:hover { background: var(--accent); color: var(--accent-ink); }
 [data-motion="reduced"] .md-btn, [data-motion="reduced"] .md-item { transition: none; }
+/* ---------- jendela overlay dock terpisah + tombol sistem + pratinjau jendela ---------- */
+html.dockwin, html.dockwin body, html.dockwin #root { background: transparent !important; overflow: hidden !important; width: 100%; height: 100%; }
+.macdock.standalone { bottom: 8px; }
+.md-item.active .md-dot { width: 14px; border-radius: 99px; background: var(--accent); box-shadow: 0 0 0 1.5px var(--line); }
+
+.md-sys { display: flex; align-items: center; gap: 5px; }
+.md-sys-btn { width: 38px; height: 38px; border-radius: 11px; border: 2px solid var(--line); background: var(--paper-2); color: var(--text); display: grid; place-items: center; padding: 0; box-shadow: 1.5px 2.5px 0 var(--shadow); transition: transform var(--spring-bouncy-ms) var(--spring-bouncy), background .15s, color .15s; }
+.md-sys-btn:hover { transform: translateY(-4px) scale(1.08); background: var(--accent); color: var(--accent-ink); }
+.md-sys-btn:active { transform: translateY(-1px) scale(.94); }
+
+.md-tray-right { display: flex; align-items: center; gap: 6px; padding-left: 2px; }
+.md-stat { font-size: 13px; font-weight: 700; color: var(--text); background: var(--paper-2); border: 1.5px solid color-mix(in srgb, var(--line) 45%, transparent); border-radius: 8px; padding: 3px 6px; line-height: 1.1; display: inline-flex; align-items: center; gap: 2px; }
+button.md-stat { cursor: pointer; transition: transform .12s, background .15s; }
+button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
+.md-clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; padding: 2px 6px; border-radius: 9px; border: 2px solid var(--line); background: var(--pill-bg); color: var(--pill-ink); box-shadow: 1.5px 2px 0 var(--shadow); }
+.md-clock b { font-size: 13px; letter-spacing: .03em; }
+.md-clock span { font-size: 10px; opacity: .82; }
+
+/* Pratinjau jendela hidup bergaya pegboard */
+.md-preview { position: absolute; bottom: calc(100% + 16px); transform: translateX(-50%); width: 256px; border-radius: 14px; border: var(--stroke) solid var(--line); background: var(--paper); background-image: var(--paper-noise); box-shadow: 0 16px 32px -10px rgba(0,0,0,.42), 4px 6px 0 var(--shadow); padding: 8px; cursor: pointer; z-index: 30; animation: md-prev-in 170ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes md-prev-in { from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(.94); } to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); } }
+.md-prev-pin { position: absolute; top: -7px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); border: 2px solid var(--line); box-shadow: 0 2px 0 var(--shadow); pointer-events: none; }
+.md-prev-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.md-prev-head img { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.md-prev-head b { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; color: #fff; background: hsl(var(--h) 55% 44%); flex: none; }
+.md-prev-head span { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.md-prev-acts { display: flex; gap: 3px; flex: none; }
+.md-prev-acts button { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line); background: var(--paper-2); color: var(--text); font-size: 10px; padding: 0; display: grid; place-items: center; line-height: 1; }
+.md-prev-acts button:hover { background: var(--accent); color: var(--accent-ink); }
+.md-prev-acts button.close:hover { background: #d63a2f; color: #fff; }
+.md-prev-thumb { width: 100%; height: 138px; border-radius: 8px; border: 2px solid var(--line); background: var(--paper-2); overflow: hidden; display: grid; place-items: center; }
+.md-prev-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.md-prev-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text-soft); font-size: 11.5px; font-weight: 600; }
+.md-prev-empty img { width: 32px; height: 32px; object-fit: contain; opacity: .85; }
+/* ---------- multi-window preview, badge, & context menu klik kanan ---------- */
+.md-badge { position: absolute; right: 2px; top: 2px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); border: 1.5px solid var(--line); font-family: var(--font-mono); font-style: normal; font-size: 9.5px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
+.md-item.multi .md-dot { width: 10px; border-radius: 99px; }
+
+.md-preview-row { position: absolute; bottom: calc(100% + 16px); transform: translateX(-50%); display: flex; gap: 10px; align-items: flex-end; z-index: 30; animation: md-prev-in 150ms cubic-bezier(.22, 1, .36, 1) both; }
+.md-preview-row .md-preview { position: relative; bottom: auto; left: auto; transform: none; animation: none; width: 224px; }
+.md-preview-row .md-preview.active { outline: 2.5px solid var(--accent); }
+.md-preview-row .md-preview:hover { transform: translateY(-3px); transition: transform 120ms ease; }
+.md-preview-row .md-prev-thumb { height: 126px; }
+
+.md-ctx { position: absolute; bottom: calc(100% + 14px); transform: translateX(-50%); width: 224px; border-radius: 14px; border: var(--stroke) solid var(--line); background: var(--paper); background-image: var(--paper-noise); box-shadow: 0 16px 32px -10px rgba(0,0,0,.44), 4px 6px 0 var(--shadow); padding: 6px; z-index: 35; animation: md-prev-in 140ms cubic-bezier(.22, 1, .36, 1) both; display: grid; gap: 4px; }
+.md-ctx-head { display: flex; align-items: center; gap: 7px; padding: 5px 8px 6px; border-bottom: 2px dashed color-mix(in srgb, var(--line) 28%, transparent); font-size: 12.5px; font-weight: 800; color: var(--text); }
+.md-ctx-head img { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.md-ctx-head b { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; font-size: 11px; color: #fff; background: hsl(var(--h) 55% 44%); flex: none; }
+.md-ctx-group { display: grid; gap: 2px; padding-top: 2px; }
+.md-ctx-group + .md-ctx-group { border-top: 1.5px solid color-mix(in srgb, var(--line) 18%, transparent); padding-top: 4px; }
+.md-ctx-item { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 12.5px; font-weight: 600; padding: 6px 8px; text-align: left; cursor: pointer; transition: background 100ms ease, color 100ms ease; }
+.md-ctx-item:hover { background: var(--paper-2); }
+.md-ctx-item.danger:hover { background: #d63a2f; color: #fff; }
+.md-ctx-dot { width: 6px; height: 6px; border-radius: 50%; background: #3ec96b; border: 1.5px solid var(--line); flex: none; }
+.md-ctx-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.md-stat { gap: 4px; padding: 4px 7px; font-size: 12px; }

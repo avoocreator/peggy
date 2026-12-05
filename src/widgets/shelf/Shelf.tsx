@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useData } from '../../store/store';
 import { sfx } from '../../audio/engine';
 
@@ -42,13 +42,13 @@ const Frame = () => (<svg width="52" height="62" viewBox="0 0 52 62"><path d="M1
 const Teapot = () => (<svg width="64" height="52" viewBox="0 0 64 52"><path d="M50 18h4a5 5 0 0 1 0 12h-5" fill="none" stroke="var(--line)" strokeWidth="3" /><path d="M8 12l8 4M10 14l-3 12" stroke="var(--line)" strokeWidth="5" strokeLinecap="round" /><ellipse cx="29" cy="30" rx="20" ry="17" fill="#6ec1c9" stroke="var(--line)" strokeWidth="2.600" /><rect x="15" y="10" width="28" height="7" rx="3" fill="#59a8b0" stroke="var(--line)" strokeWidth="2.400" /><path d="M16 32q13 8 26 0" stroke="#fff" opacity=".4" strokeWidth="2.400" fill="none" /></svg>);
 const Trophy = () => (<svg width="48" height="62" viewBox="0 0 48 62"><path d="M10 6h28v14a14 14 0 0 1-28 0z" fill="#f7c948" stroke="var(--line)" strokeWidth="2.600" /><path d="M10 10H3c0 8 3 12 8 12M38 10h7c0 8-3 12-8 12" fill="none" stroke="var(--line)" strokeWidth="2.600" /><path d="M24 34v10M14 54h20l-2-10H16z" fill="#f7c948" stroke="var(--line)" strokeWidth="2.600" strokeLinejoin="round" /><path d="M16 12v8" stroke="#fff" opacity=".6" strokeWidth="3" strokeLinecap="round" /></svg>);
 
-const EXTRAS: Record<string, JSX.Element> = { 'shelf:cactus': <Cactus />, 'shelf:lamp': <Lamp />, 'shelf:frame': <Frame />, 'shelf:teapot': <Teapot />, 'shelf:trophy': <Trophy /> };
+const EXTRAS: Record<string, ReactElement> = { 'shelf:cactus': <Cactus />, 'shelf:lamp': <Lamp />, 'shelf:frame': <Frame />, 'shelf:teapot': <Teapot />, 'shelf:trophy': <Trophy /> };
 
 export function Shelf() {
   const extras = useData((d) => d.economy.shelf);
   const [wob, setWob] = useState('');
   const poke = (k: string) => { sfx('pop', { rate: 0.8 + Math.random() * 0.6 }); setWob(k); };
-  const items: [string, number, JSX.Element][] = [['plant', 6, <Plant />], ['mug', 78, <Mug />], ['camera', 130, <Camera />], ['books', 198, <Books />]];
+  const items: [string, number, ReactElement][] = [['plant', 6, <Plant />], ['mug', 78, <Mug />], ['camera', 130, <Camera />], ['books', 198, <Books />]];
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       {items.map(([k, x, el]) => (

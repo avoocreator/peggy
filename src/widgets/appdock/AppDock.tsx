@@ -1,53 +1,154 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../../store/store';
 import { addDockApp, removeDockApp, toast } from '../../store/actions';
-import { listWindows, activateWindow, closeWindow, launchApp, appIcon, OpenWindow } from '../../lib/system';
+import {
+  listWindows, activateWindow, closeWindow, killWindowProcess, launchApp, launchExe,
+  appIcon, windowPreview, openStartMenu, openSearch, toggleBoard, dockSetExpanded,
+  getStatus, setVolume, OpenWindow, SysStatus,
+} from '../../lib/system';
 import { pickPath } from '../../lib/files';
+import { emit, isTauri } from '../../lib/tauri';
 import { sfx } from '../../audio/engine';
 
 const HUES = [12, 38, 150, 200, 265, 330];
 const hue = (s: string) => HUES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
+const exeName = (p: string) => (p.split(/[\\/]/).pop() ?? p).toLowerCase();
 const baseName = (p: string) => (p.split(/[\\/]/).pop() ?? p).replace(/\.(exe|lnk|desktop)$/i, '');
 
-interface Item { key: string; label: string; icon: string | null; running: OpenWindow | null; pinId: string | null; path: string | null }
+interface Item {
+  key: string;
+  exeKey: string;
+  label: string;
+  icon: string | null;
+  windows: OpenWindow[];
+  pinId: string | null;
+  path: string | null;
+}
 
-const BASE_W = 50;
+const BASE_W = 48;
 const RADIUS = 135;
-const MAX_BOOST = 0.52;
+const MAX_BOOST = 0.45;
 
-function DockTile({ it, setRef }: { it: Item; setRef: (el: HTMLDivElement | null) => void }) {
+// ---------- Crisp SVG System Icons (bukan emoji) ----------
+const WifiSvg = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {on ? (
+      <>
+        <path d="M2.5 7.5a11 11 0 0 1 15 0" />
+        <path d="M5.5 10.8a7 7 0 0 1 9 0" />
+        <path d="M8.5 14a2.8 2.8 0 0 1 3 0" />
+        <circle cx="10" cy="16.5" r="1" fill="currentColor" stroke="none" />
+      </>
+    ) : (
+      <>
+        <path d="M2.5 7.5a11 11 0 0 1 15 0" opacity=".35" />
+        <path d="M5.5 10.8a7 7 0 0 1 9 0" opacity=".35" />
+        <path d="M3 17L17 3" />
+      </>
+    )}
+  </svg>
+);
+
+const VolumeSvg = ({ level, muted }: { level: number; muted: boolean }) => (
+  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 8h3.5l4-3.5v11l-4-3.5H3z" fill="currentColor" />
+    {muted || level === 0 ? (
+      <path d="M13.5 7.5l4 5m0-5l-4 5" />
+    ) : level < 0.5 ? (
+      <path d="M13.5 7.5a4 4 0 0 1 0 5" />
+    ) : (
+      <>
+        <path d="M13.2 7.5a3.8 3.8 0 0 1 0 5" />
+        <path d="M15.8 5.2a7 7 0 0 1 0 9.6" />
+      </>
+    )}
+  </svg>
+);
+
+const BatterySvg = ({ percent, charging }: { percent: number; charging: boolean }) => {
+  const fillW = Math.max(1, Math.round((Math.min(100, Math.max(0, percent)) / 100) * 11));
+  return (
+    <svg viewBox="0 0 22 14" width="18" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="1.5" y="2.2" width="15.5" height="9.6" rx="2.2" />
+      <path d="M19 5.2v3.6" strokeWidth="2.2" />
+      <rect x="3.5" y="4.2" width={fillW} height="5.6" rx="1" fill={percent <= 20 && !charging ? '#d63a2f' : 'currentColor'} stroke="none" />
+      {charging && <path d="M10.2 2.8L7.6 7.4h2.5L9 11.2l3.4-4.8H9.8l.4-3.6z" fill="var(--accent)" stroke="var(--line)" strokeWidth="0.8" />}
+    </svg>
+  );
+};
+
+function DockTile({
+  it,
+  setRef,
+  onEnter,
+  onLeave,
+  onClickTile,
+  onContext,
+}: {
+  it: Item;
+  setRef: (el: HTMLDivElement | null) => void;
+  onEnter: (it: Item, el: HTMLDivElement | null) => void;
+  onLeave: () => void;
+  onClickTile: (it: Item, el: HTMLDivElement | null) => void;
+  onContext: (e: React.MouseEvent, it: Item, el: HTMLDivElement | null) => void;
+}) {
   const [pop, setPop] = useState(false);
+  const localRef = useRef<HTMLDivElement | null>(null);
+  const isRunning = it.windows.length > 0;
+  const isActive = it.windows.some((w) => w.active);
+  const multi = it.windows.length > 1;
+
   const click = () => {
     sfx('pop');
     setPop(true);
-    window.setTimeout(() => setPop(false), 450);
-    if (it.running) activateWindow(it.running.id);
-    else if (it.path) launchApp(it.path).catch(() => toast('Tidak bisa membuka aplikasi.'));
+    window.setTimeout(() => setPop(false), 420);
+    onClickTile(it, localRef.current);
   };
+
   return (
-    <div ref={setRef} className={`md-item ${it.running ? 'on' : ''} ${pop ? 'pop' : ''}`} onPointerEnter={() => sfx('hover', { gain: .25 })}>
-      <span className="md-tip">{it.label}</span>
-      <button className="md-btn" onClick={click} aria-label={it.running ? `aktifkan ${it.label}` : `buka ${it.label}`} title={it.running ? it.running.title : it.label}>
+    <div
+      ref={(el) => { localRef.current = el; setRef(el); }}
+      className={`md-item ${isRunning ? 'on' : ''} ${isActive ? 'active' : ''} ${multi ? 'multi' : ''} ${pop ? 'pop' : ''}`}
+      onPointerEnter={() => { sfx('hover', { gain: .2 }); onEnter(it, localRef.current); }}
+      onPointerLeave={onLeave}
+      onContextMenu={(e) => onContext(e, it, localRef.current)}
+    >
+      {!isRunning && <span className="md-tip">{it.label}</span>}
+      <button className="md-btn" onClick={click} aria-label={isRunning ? `aktifkan ${it.label}` : `buka ${it.label}`}>
         {it.icon ? <img src={it.icon} alt="" draggable={false} /> : <b style={{ ['--h' as string]: hue(it.label) }}>{it.label.slice(0, 1).toUpperCase()}</b>}
+        {multi && <i className="md-badge">{it.windows.length}</i>}
       </button>
       <span className="md-dot" aria-hidden="true" />
-      <span className="md-acts">
-        {it.pinId
-          ? <button aria-label="lepas dari dock" title="lepas pin" onClick={(e) => { e.stopPropagation(); removeDockApp(it.pinId!); }}>⌫</button>
-          : it.running
-            ? <button aria-label="pin ke dock" title="pin" onClick={(e) => { e.stopPropagation(); addDockApp(it.running!.exe, it.label); }}>📌</button>
-            : null}
-        {it.running && <button aria-label="tutup jendela" title="tutup" onClick={(e) => { e.stopPropagation(); sfx('paper-crumple', { gain: .6 }); closeWindow(it.running!.id); }}>✕</button>}
-      </span>
     </div>
   );
 }
 
-/** Floating dock permanen ala macOS bergaya pegboard di bagian bawah layar. */
-export function AppDock() {
+/** Floating dock permanen ala macOS bergaya pegboard yang menggantikan taskbar Windows. */
+export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const apps = useData((d) => d.dock.apps);
+  const dockScale = useData((d) => d.settings.dockScale ?? 1);
   const [wins, setWins] = useState<OpenWindow[]>([]);
   const [icons, setIcons] = useState<Record<string, string | null>>({});
+  const [status, setStatus] = useState<SysStatus>({ battery: null, volume: null, wifi: null });
+  const [now, setNow] = useState(() => new Date());
+
+  // Urutan stabil aplikasi unpinned agar tidak pernah lompat posisi saat diklik
+  const unpinnedOrderRef = useRef<string[]>([]);
+
+  // Pratinjau multi-window bergaya pegboard
+  const [preview, setPreview] = useState<{
+    itemKey: string;
+    x: number;
+    thumbs: Record<number, string | null>;
+    loading: boolean;
+  } | null>(null);
+
+  // Menu klik kanan bergaya taskbar Windows + pegboard
+  const [ctx, setCtx] = useState<{ itemKey: string; x: number } | null>(null);
+
+  const hoverTimer = useRef(0);
+  const closeTimer = useRef(0);
+  const trayRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const rafRef = useRef(0);
 
@@ -55,8 +156,21 @@ export function AppDock() {
     let dead = false;
     const tick = () => listWindows().then((w) => { if (!dead) setWins(w); });
     tick();
-    const t = window.setInterval(tick, 2000);
+    const t = window.setInterval(tick, 1800);
     return () => { dead = true; window.clearInterval(t); };
+  }, []);
+
+  useEffect(() => {
+    let dead = false;
+    const poll = () => getStatus().then((st) => { if (!dead) setStatus(st); });
+    poll();
+    const t = window.setInterval(poll, 5000);
+    return () => { dead = true; window.clearInterval(t); };
+  }, []);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 10_000);
+    return () => window.clearInterval(t);
   }, []);
 
   useEffect(() => {
@@ -68,17 +182,101 @@ export function AppDock() {
     });
   }, [apps, icons]);
 
-  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+  // Tutup context menu saat klik luar / Escape
+  useEffect(() => {
+    if (!ctx) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.md-ctx')) {
+        setCtx(null);
+        if (standalone && !preview) dockSetExpanded(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCtx(null);
+        if (standalone && !preview) dockSetExpanded(false);
+      }
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [ctx, preview, standalone]);
 
-  const lc = (s: string) => s.toLowerCase();
-  const pinned: Item[] = apps.map((a) => {
-    const run = wins.find((w) => lc(w.exe) === lc(a.path) || lc(w.exe.split(/[\\/]/).pop() ?? '') === lc(a.path.split(/[\\/]/).pop() ?? ''));
-    return { key: a.id, label: a.label, icon: run?.icon ?? icons[a.path] ?? null, running: run ?? null, pinId: a.id, path: a.path };
-  });
-  const pinnedExe = new Set(apps.map((a) => lc(a.path.split(/[\\/]/).pop() ?? '')));
-  const runningOnly: Item[] = wins
-    .filter((w) => !pinnedExe.has(lc(w.exe.split(/[\\/]/).pop() ?? '')))
-    .map((w) => ({ key: 'w' + w.id, label: w.name, icon: w.icon, running: w, pinId: null, path: null }));
+  useEffect(() => () => {
+    cancelAnimationFrame(rafRef.current);
+    window.clearTimeout(hoverTimer.current);
+    window.clearTimeout(closeTimer.current);
+    if (standalone) dockSetExpanded(false);
+  }, [standalone]);
+
+  const syncPin = (exe: string, label: string) => {
+    if (standalone && isTauri) emit('dock:pin-req', { path: exe, label });
+    else addDockApp(exe, label);
+  };
+  const syncUnpin = (id: string) => {
+    if (standalone && isTauri) emit('dock:unpin-req', { id });
+    else removeDockApp(id);
+  };
+
+  // Kelompokkan semua jendela terbuka berdasarkan exe, sambil menjaga urutan slot tetap stabil!
+  const { pinned, runningOnly, allByKey } = useMemo(() => {
+    const grouped = new Map<string, OpenWindow[]>();
+    for (const w of wins) {
+      const k = exeName(w.exe);
+      const list = grouped.get(k);
+      if (list) list.push(w);
+      else grouped.set(k, [w]);
+    }
+    // Urutkan jendela di dalam 1 aplikasi berdasarkan ID (HWND) agar urutan kartu preview juga stabil
+    grouped.forEach((list) => list.sort((a, b) => a.id - b.id));
+
+    const pinnedExe = new Set<string>();
+    const pinnedList: Item[] = apps.map((a) => {
+      const k = exeName(a.path);
+      pinnedExe.add(k);
+      const ws = grouped.get(k) ?? [];
+      return {
+        key: a.id,
+        exeKey: k,
+        label: a.label,
+        icon: ws[0]?.icon ?? icons[a.path] ?? null,
+        windows: ws,
+        pinId: a.id,
+        path: a.path,
+      };
+    });
+
+    // Update urutan stabil untuk aplikasi unpinned (hanya tambah baru di belakang, hapus jika semua jendelanya tutup)
+    const activeUnpinned = [...grouped.keys()].filter((k) => !pinnedExe.has(k));
+    const activeSet = new Set(activeUnpinned);
+    const nextOrder = unpinnedOrderRef.current.filter((k) => activeSet.has(k));
+    for (const k of activeUnpinned) {
+      if (!nextOrder.includes(k)) nextOrder.push(k);
+    }
+    unpinnedOrderRef.current = nextOrder;
+
+    const runningList: Item[] = nextOrder.map((k) => {
+      const ws = grouped.get(k)!;
+      const first = ws[0];
+      return {
+        key: 'u:' + k,
+        exeKey: k,
+        label: first.name,
+        icon: first.icon,
+        windows: ws,
+        pinId: null,
+        path: first.exe,
+      };
+    });
+
+    const map = new Map<string, Item>();
+    pinnedList.forEach((it) => map.set(it.key, it));
+    runningList.forEach((it) => map.set(it.key, it));
+    return { pinned: pinnedList, runningOnly: runningList, allByKey: map };
+  }, [apps, wins, icons]);
 
   const bindRef = (key: string) => (el: HTMLDivElement | null) => {
     if (el) itemRefs.current.set(key, el);
@@ -100,8 +298,8 @@ export function AppDock() {
       if (dist < RADIUS) {
         const wave = Math.cos((dist / RADIUS) * (Math.PI / 2));
         const scale = 1 + MAX_BOOST * wave;
-        const lift = 18 * wave;
-        const w = BASE_W + 22 * wave;
+        const lift = 15 * wave;
+        const w = BASE_W + 18 * wave;
         el.style.setProperty('--s', scale.toFixed(3));
         el.style.setProperty('--lift', `${lift.toFixed(1)}px`);
         el.style.setProperty('--w', `${w.toFixed(1)}px`);
@@ -113,6 +311,84 @@ export function AppDock() {
     });
   };
 
+  const anchorX = (el: HTMLDivElement | null, halfW: number) => {
+    const trayRect = trayRef.current?.getBoundingClientRect();
+    const elRect = el?.getBoundingClientRect();
+    const relX = trayRect && elRect ? (elRect.left + elRect.width / 2) - trayRect.left : halfW;
+    return trayRect ? Math.max(halfW, Math.min(trayRect.width - halfW, relX)) : relX;
+  };
+
+  const openPreview = (it: Item, el: HTMLDivElement | null) => {
+    if (ctx) return; // jangan timpa menu klik kanan
+    window.clearTimeout(closeTimer.current);
+    window.clearTimeout(hoverTimer.current);
+    if (!it.windows.length) {
+      closePreviewSoon();
+      return;
+    }
+    hoverTimer.current = window.setTimeout(async () => {
+      const count = Math.min(it.windows.length, 4);
+      const halfW = Math.min(480, count * 124);
+      const x = anchorX(el, halfW);
+      if (standalone) await dockSetExpanded(true);
+      setPreview({ itemKey: it.key, x, thumbs: {}, loading: true });
+
+      const entries = await Promise.all(
+        it.windows.slice(0, 4).map(async (w) => [w.id, await windowPreview(w.id)] as const),
+      );
+      setPreview((cur) => {
+        if (!cur || cur.itemKey !== it.key) return cur;
+        const thumbs: Record<number, string | null> = {};
+        for (const [id, img] of entries) thumbs[id] = img;
+        return { ...cur, thumbs, loading: false };
+      });
+    }, 170);
+  };
+
+  const closePreviewSoon = () => {
+    window.clearTimeout(hoverTimer.current);
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      setPreview(null);
+      if (standalone && !ctx) dockSetExpanded(false);
+    }, 320);
+  };
+
+  const keepPreview = () => {
+    window.clearTimeout(closeTimer.current);
+  };
+
+  const handleTileClick = (it: Item, el: HTMLDivElement | null) => {
+    setCtx(null);
+    if (it.windows.length === 1) {
+      activateWindow(it.windows[0].id);
+      setPreview(null);
+      if (standalone) dockSetExpanded(false);
+    } else if (it.windows.length > 1) {
+      // Jika sudah ada preview terbuka, aktifkan jendela berikutnya; kalau belum, buka preview semua jendela
+      const activeIdx = it.windows.findIndex((w) => w.active);
+      if (preview?.itemKey === it.key) {
+        const nxt = it.windows[(activeIdx + 1) % it.windows.length];
+        activateWindow(nxt.id);
+      } else {
+        openPreview(it, el);
+      }
+    } else if (it.path) {
+      launchApp(it.path).catch(() => toast('Tidak bisa membuka aplikasi.'));
+    }
+  };
+
+  const handleContext = async (e: React.MouseEvent, it: Item, el: HTMLDivElement | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.clearTimeout(hoverTimer.current);
+    window.clearTimeout(closeTimer.current);
+    setPreview(null);
+    sfx('click');
+    if (standalone) await dockSetExpanded(true);
+    setCtx({ itemKey: it.key, x: anchorX(el, 118) });
+  };
+
   const onMove = (e: React.PointerEvent) => {
     const x = e.clientX;
     cancelAnimationFrame(rafRef.current);
@@ -122,29 +398,281 @@ export function AppDock() {
   const onLeave = () => {
     cancelAnimationFrame(rafRef.current);
     applyMagnify(null);
+    if (!ctx) closePreviewSoon();
   };
 
   const add = async () => {
     sfx('click');
     const p = await pickPath(false);
-    if (p) addDockApp(p, baseName(p));
+    if (p) syncPin(p, baseName(p));
   };
 
+  const toggleMute = () => {
+    if (!status.volume) return;
+    sfx('click');
+    const nextMuted = !status.volume.muted;
+    setStatus((st) => (st.volume ? { ...st, volume: { ...st.volume, muted: nextMuted } } : st));
+    setVolume(status.volume.level, nextMuted);
+  };
+
+  const previewItem = preview ? allByKey.get(preview.itemKey) ?? null : null;
+  const ctxItem = ctx ? allByKey.get(ctx.itemKey) ?? null : null;
+
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const dateStr = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+
   return (
-    <nav className="macdock" role="toolbar" aria-label="dock aplikasi" onPointerMove={onMove} onPointerLeave={onLeave}>
-      <div className="md-tray">
+    <nav
+      className={`macdock ${standalone ? 'standalone' : ''}`}
+      style={{ ['--dock-scale' as string]: dockScale }}
+      role="toolbar"
+      aria-label="dock aplikasi"
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+    >
+      <div ref={trayRef} className="md-tray">
+        {/* Pratinjau jendela multi-window bergaya pegboard */}
+        {preview && previewItem && previewItem.windows.length > 0 && !ctx && (
+          <div
+            className="md-preview-row"
+            style={{ left: preview.x }}
+            onPointerEnter={keepPreview}
+            onPointerLeave={closePreviewSoon}
+          >
+            {previewItem.windows.slice(0, 4).map((w) => {
+              const img = preview.thumbs[w.id];
+              return (
+                <div
+                  key={w.id}
+                  className={`md-preview ${w.active ? 'active' : ''}`}
+                  onClick={() => {
+                    sfx('pop');
+                    activateWindow(w.id);
+                    setPreview(null);
+                    if (standalone) dockSetExpanded(false);
+                  }}
+                >
+                  <i className="md-prev-pin" aria-hidden="true" />
+                  <div className="md-prev-head">
+                    {previewItem.icon
+                      ? <img src={previewItem.icon} alt="" draggable={false} />
+                      : <b style={{ ['--h' as string]: hue(previewItem.label) }}>{previewItem.label.slice(0, 1).toUpperCase()}</b>}
+                    <span title={w.title}>{w.title || previewItem.label}</span>
+                    <div className="md-prev-acts">
+                      <button
+                        className="close"
+                        aria-label="tutup jendela"
+                        title="tutup jendela"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sfx('paper-crumple', { gain: .6 });
+                          closeWindow(w.id);
+                          if (previewItem.windows.length <= 1) {
+                            setPreview(null);
+                            if (standalone) dockSetExpanded(false);
+                          }
+                        }}
+                      >✕</button>
+                    </div>
+                  </div>
+                  <div className="md-prev-thumb">
+                    {img ? (
+                      <img src={img} alt={w.title} draggable={false} />
+                    ) : (
+                      <div className="md-prev-empty">
+                        {previewItem.icon ? <img src={previewItem.icon} alt="" /> : null}
+                        <span>{preview.loading ? 'memuat pratinjau…' : 'klik untuk buka jendela'}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Menu klik kanan ala Taskbar Windows bergaya pegboard */}
+        {ctx && ctxItem && (
+          <div className="md-ctx" style={{ left: ctx.x }} role="menu" aria-label={`opsi ${ctxItem.label}`}>
+            <div className="md-ctx-head">
+              {ctxItem.icon
+                ? <img src={ctxItem.icon} alt="" draggable={false} />
+                : <b style={{ ['--h' as string]: hue(ctxItem.label) }}>{ctxItem.label.slice(0, 1).toUpperCase()}</b>}
+              <span>{ctxItem.label}</span>
+            </div>
+
+            {ctxItem.windows.length > 0 && (
+              <div className="md-ctx-group">
+                {ctxItem.windows.slice(0, 4).map((w) => (
+                  <button
+                    key={w.id}
+                    className="md-ctx-item"
+                    role="menuitem"
+                    onClick={() => {
+                      sfx('pop');
+                      activateWindow(w.id);
+                      setCtx(null);
+                      if (standalone) dockSetExpanded(false);
+                    }}
+                  >
+                    <span className="md-ctx-dot" />
+                    <span className="md-ctx-txt">{w.title || ctxItem.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="md-ctx-group">
+              {ctxItem.path && (
+                <button
+                  className="md-ctx-item"
+                  role="menuitem"
+                  onClick={() => {
+                    sfx('pop');
+                    launchExe(ctxItem.path!).catch(() => toast('Tidak bisa membuka jendela baru.'));
+                    setCtx(null);
+                    if (standalone) dockSetExpanded(false);
+                  }}
+                >
+                  <span>＋</span>
+                  <span className="md-ctx-txt">Buka jendela baru</span>
+                </button>
+              )}
+              {ctxItem.pinId ? (
+                <button
+                  className="md-ctx-item"
+                  role="menuitem"
+                  onClick={() => {
+                    syncUnpin(ctxItem.pinId!);
+                    setCtx(null);
+                    if (standalone) dockSetExpanded(false);
+                  }}
+                >
+                  <span>⌫</span>
+                  <span className="md-ctx-txt">Lepas dari dock</span>
+                </button>
+              ) : ctxItem.path ? (
+                <button
+                  className="md-ctx-item"
+                  role="menuitem"
+                  onClick={() => {
+                    syncPin(ctxItem.path!, ctxItem.label);
+                    setCtx(null);
+                    if (standalone) dockSetExpanded(false);
+                  }}
+                >
+                  <span>📌</span>
+                  <span className="md-ctx-txt">Pin ke dock</span>
+                </button>
+              ) : null}
+            </div>
+
+            {ctxItem.windows.length > 0 && (
+              <div className="md-ctx-group">
+                <button
+                  className="md-ctx-item"
+                  role="menuitem"
+                  onClick={() => {
+                    sfx('paper-crumple', { gain: .6 });
+                    ctxItem.windows.forEach((w) => closeWindow(w.id));
+                    setCtx(null);
+                    if (standalone) dockSetExpanded(false);
+                  }}
+                >
+                  <span>✕</span>
+                  <span className="md-ctx-txt">{ctxItem.windows.length > 1 ? `Tutup semua jendela (${ctxItem.windows.length})` : 'Tutup jendela'}</span>
+                </button>
+                <button
+                  className="md-ctx-item danger"
+                  role="menuitem"
+                  onClick={() => {
+                    sfx('paper-crumple', { gain: .8 });
+                    killWindowProcess(ctxItem.windows[0].id);
+                    setCtx(null);
+                    if (standalone) dockSetExpanded(false);
+                  }}
+                >
+                  <span>⊘</span>
+                  <span className="md-ctx-txt">End task</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         <i className="md-bolt" aria-hidden="true" />
+
+        {/* Tombol sistem Windows: Start, Search, & Papan Peg-Dock */}
+        <div className="md-sys">
+          <button className="md-sys-btn" onClick={() => { sfx('click'); openStartMenu(); }} aria-label="Start Windows" title="Start Menu">
+            <svg viewBox="0 0 18 18" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <rect x="1.5" y="1.5" width="6.5" height="6.5" rx="1.4" />
+              <rect x="10" y="1.5" width="6.5" height="6.5" rx="1.4" />
+              <rect x="1.5" y="10" width="6.5" height="6.5" rx="1.4" />
+              <rect x="10" y="10" width="6.5" height="6.5" rx="1.4" />
+            </svg>
+          </button>
+          <button className="md-sys-btn" onClick={() => { sfx('click'); openSearch(); }} aria-label="Cari Windows" title="Pencarian Windows (Win+S)">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden="true">
+              <circle cx="8.5" cy="8.5" r="5.5" />
+              <path d="M13 13l4.5 4.5" />
+            </svg>
+          </button>
+          <button className="md-sys-btn board" onClick={() => { sfx('pop'); toggleBoard(); }} aria-label="Tampilkan papan Peg-Dock" title="Tampilkan / sembunyikan Peg-Dock">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="5" r="1.8" /><circle cx="10" cy="5" r="1.8" /><circle cx="15" cy="5" r="1.8" />
+              <circle cx="5" cy="10" r="1.8" /><circle cx="10" cy="10" r="1.8" /><circle cx="15" cy="10" r="1.8" />
+              <circle cx="5" cy="15" r="1.8" /><circle cx="10" cy="15" r="1.8" /><circle cx="15" cy="15" r="1.8" />
+            </svg>
+          </button>
+        </div>
+
+        <i className="md-sep" aria-hidden="true" />
+
+        {/* Daftar aplikasi tersemat & berjalan (urutan stabil) */}
         <div className="md-row">
-          {pinned.map((it) => <DockTile key={it.key} it={it} setRef={bindRef(it.key)} />)}
+          {pinned.map((it) => (
+            <DockTile key={it.key} it={it} setRef={bindRef(it.key)} onEnter={openPreview} onLeave={closePreviewSoon} onClickTile={handleTileClick} onContext={handleContext} />
+          ))}
           {pinned.length > 0 && runningOnly.length > 0 && <i className="md-sep" aria-hidden="true" />}
-          {runningOnly.map((it) => <DockTile key={it.key} it={it} setRef={bindRef(it.key)} />)}
+          {runningOnly.map((it) => (
+            <DockTile key={it.key} it={it} setRef={bindRef(it.key)} onEnter={openPreview} onLeave={closePreviewSoon} onClickTile={handleTileClick} onContext={handleContext} />
+          ))}
           {(pinned.length > 0 || runningOnly.length > 0) && <i className="md-sep" aria-hidden="true" />}
-          <div ref={bindRef('__add')} className="md-item add" onPointerEnter={() => sfx('hover', { gain: .25 })}>
+          <div ref={bindRef('__add')} className="md-item add" onPointerEnter={() => { sfx('hover', { gain: .2 }); closePreviewSoon(); }}>
             <span className="md-tip">Pin aplikasi</span>
             <button className="md-btn plus" onClick={add} aria-label="pin aplikasi" title="pin aplikasi">+</button>
             <span className="md-dot" aria-hidden="true" />
           </div>
         </div>
+
+        <i className="md-sep" aria-hidden="true" />
+
+        {/* System tray SVG asli & jam ringkas ala taskbar Windows bergaya pegboard */}
+        <div className="md-tray-right">
+          {status.wifi && (
+            <span className="md-stat" title={status.wifi.connected ? `Wi-Fi: ${status.wifi.ssid}` : 'Wi-Fi terputus'}>
+              <WifiSvg on={status.wifi.connected} />
+            </span>
+          )}
+          {status.volume && (
+            <button className="md-stat" onClick={toggleMute} title={status.volume.muted ? 'Suara dibisukan (klik untuk nyalakan)' : `Volume ${Math.round(status.volume.level * 100)}%`}>
+              <VolumeSvg level={status.volume.level} muted={status.volume.muted} />
+            </button>
+          )}
+          {status.battery && (
+            <span className="md-stat mono" title={status.battery.charging ? `Mengisi daya (${status.battery.percent}%)` : `Baterai ${status.battery.percent}%`}>
+              <BatterySvg percent={status.battery.percent} charging={status.battery.charging} />
+              <span>{status.battery.percent}%</span>
+            </span>
+          )}
+          <div className="md-clock" title={now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
+            <b className="mono">{hh}:{mm}</b>
+            <span>{dateStr}</span>
+          </div>
+        </div>
+
         <i className="md-bolt" aria-hidden="true" />
       </div>
     </nav>

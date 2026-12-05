@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp, setState, setUi, subscribeData, getState } from '../store/store';
 import { loadData, startAutosave } from '../store/persistence';
-import { runCarryOver, toast, addSticky, addTodo, appendToJournalDraft, updateSettings, undoBoard, redoBoard, nextBoard } from '../store/actions';
+import { runCarryOver, toast, addSticky, addTodo, appendToJournalDraft, updateSettings, undoBoard, redoBoard, nextBoard, addDockApp, removeDockApp } from '../store/actions';
 import { applyTheme, effectiveTheme } from '../themes/themes';
 import { installSprings } from '../lib/spring';
 import { setMotionPreference } from '../lib/motion';
@@ -40,7 +40,12 @@ export function App() {
       if (dead) return;
       setState((s) => ({ ...s, data, hydrated: true }));
       setMotionPreference(data.settings.reduceMotion);
-      applyTheme(effectiveTheme(data.settings, new Date().getHours()), false, data.settings.customScheme);
+      const initTheme = effectiveTheme(data.settings, new Date().getHours());
+      applyTheme(initTheme, false, data.settings.customScheme);
+      if (isTauri) {
+        emit('theme:sync', { theme: initTheme, customScheme: data.settings.customScheme, dockScale: data.settings.dockScale ?? 1 });
+        emit('dock:apps-sync', data.dock.apps);
+      }
       audio.setVolumes(data.settings.sfxVol, data.settings.ambVol, data.settings.muted);
       audio.onAmbientError = () => { toast(T.audioMissing); setFocusSettings({ ambient: 'rain' }); };
       runCarryOver();
@@ -49,22 +54,35 @@ export function App() {
       cleanups.push(startAutosave(), startFocusController(), startCalendarSync(), startWeather());
       installDragDrop().then((u) => cleanups.push(u));
 
-      setTaskbarHidden(data.settings.onboarded && data.settings.hideTaskbar);
-      // reaksi terhadap pengaturan
+      setTaskbarHidden(data.settings.hideTaskbar);
+      // reaksi terhadap pengaturan & sinkronisasi dengan jendela dock
       let prev = getState().data.settings;
+      let prevApps = getState().data.dock.apps;
       cleanups.push(subscribeData((d) => {
+        if (d.dock.apps !== prevApps) {
+          prevApps = d.dock.apps;
+          if (isTauri) emit('dock:apps-sync', d.dock.apps);
+        }
         const s = d.settings; if (s === prev) return;
         if (s.sfxVol !== prev.sfxVol || s.ambVol !== prev.ambVol || s.muted !== prev.muted) audio.setVolumes(s.sfxVol, s.ambVol, s.muted);
         if (s.reduceMotion !== prev.reduceMotion) setMotionPreference(s.reduceMotion);
         const eff = effectiveTheme(s, new Date().getHours());
-        if (s.theme !== prev.theme || s.autoDark !== prev.autoDark || s.customScheme !== prev.customScheme) {
+        if (s.theme !== prev.theme || s.autoDark !== prev.autoDark || s.customScheme !== prev.customScheme || s.dockScale !== prev.dockScale) {
           applyTheme(eff, s.theme !== prev.theme, s.customScheme);
-          if (isTauri) emit('theme:changed', eff);
+          if (isTauri) {
+            emit('theme:changed', eff);
+            emit('theme:sync', { theme: eff, customScheme: s.customScheme, dockScale: s.dockScale ?? 1 });
+          }
         }
         if (s.location !== prev.location) refreshWeather();
         prev = s;
       }));
-      const minute = window.setInterval(() => { const s = getState().data.settings; applyTheme(effectiveTheme(s, new Date().getHours()), true, s.customScheme); }, 60_000);
+      const minute = window.setInterval(() => {
+        const s = getState().data.settings;
+        const eff = effectiveTheme(s, new Date().getHours());
+        applyTheme(eff, true, s.customScheme);
+        if (isTauri) emit('theme:sync', { theme: eff, customScheme: s.customScheme, dockScale: s.dockScale ?? 1 });
+      }, 60_000);
       cleanups.push(() => window.clearInterval(minute));
 
       // tengah malam: carry-over
@@ -76,11 +94,13 @@ export function App() {
       if (r.board) toast(T.shortcutFail(data.settings.shortcuts.board), undefined, 9000);
       if (r.capture) toast(T.shortcutFail(data.settings.shortcuts.capture), undefined, 9000);
 
-      // event dari Rust / jendela lain
+      // event dari Rust / jendela lain (termasuk jendela dock)
       cleanups.push(onEvent<boolean>('board:visible', (v) => setUi({ visible: v })));
       cleanups.push(onEvent<boolean>('board:front', (v) => { setUi({ front: v }); if (v) sfx('whoosh-open', { gain: .5 }); }));
       cleanups.push(onEvent('board:toggle', () => setUi({ front: !getState().ui.front })));
       cleanups.push(onEvent('capture:open', () => { if (!isTauri) setQc(true); }));
+      cleanups.push(onEvent<{ path: string; label: string }>('dock:pin-req', ({ path, label }) => addDockApp(path, label)));
+      cleanups.push(onEvent<{ id: string }>('dock:unpin-req', ({ id }) => removeDockApp(id)));
       cleanups.push(onEvent<{ text: string; dest: 'sticky' | 'todo' | 'journal' }>('capture:submit', ({ text, dest }) => {
         if (dest === 'sticky') addSticky(text); else if (dest === 'todo') addTodo(text); else appendToJournalDraft(text);
         updateSettings({ captureDest: dest });

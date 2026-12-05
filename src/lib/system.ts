@@ -43,7 +43,7 @@ export async function importAudioFile(): Promise<string | null> {
 }
 export async function relaunchApp(): Promise<void> { if (isTauri) await invoke('restart_app'); else location.reload(); }
 
-// ---------- Peg-Dock: jendela terbuka, status sistem, taskbar ----------
+// ---------- Peg-Dock: jendela terbuka, pratinjau, status sistem, taskbar ----------
 export interface OpenWindow { id: number; title: string; exe: string; name: string; icon: string | null; active: boolean }
 export interface SysStatus {
   battery: { percent: number; charging: boolean } | null;
@@ -52,7 +52,7 @@ export interface SysStatus {
 }
 /** Data tiruan untuk pratinjau di browser (tanpa Tauri). */
 const MOCK_WINDOWS: OpenWindow[] = [
-  { id: 1, title: 'Firefox', exe: 'firefox.exe', name: 'Firefox', icon: null, active: true },
+  { id: 1, title: 'Firefox — Peg-Dock', exe: 'firefox.exe', name: 'Firefox', icon: null, active: true },
   { id: 2, title: 'Visual Studio Code', exe: 'Code.exe', name: 'VS Code', icon: null, active: false },
   { id: 3, title: 'File Explorer', exe: 'explorer.exe', name: 'Explorer', icon: null, active: false },
 ];
@@ -60,7 +60,15 @@ export const listWindows = async (): Promise<OpenWindow[]> => (isTauri ? invoke<
 export const activateWindow = (id: number) => (isTauri ? invoke('activate_window', { id }).catch(() => {}) : Promise.resolve());
 export const closeWindow = (id: number) => (isTauri ? invoke('close_window', { id }).catch(() => {}) : Promise.resolve());
 export const launchApp = (path: string) => (isTauri ? invoke('launch_app', { path }) : Promise.resolve());
+export const launchExe = (path: string) => (isTauri ? invoke('launch_exe', { path }) : Promise.resolve());
+export const killWindowProcess = (id: number) => (isTauri ? invoke('kill_window_process', { id }).catch(() => {}) : Promise.resolve());
 export const appIcon = async (path: string): Promise<string | null> => (isTauri ? invoke<string | null>('app_icon', { path }).catch(() => null) : null);
+export const windowPreview = async (id: number): Promise<string | null> => (isTauri ? invoke<string | null>('window_preview', { id }).catch(() => null) : null);
+export const openStartMenu = () => (isTauri ? invoke('open_start_menu').catch(() => {}) : Promise.resolve());
+export const openSearch = () => (isTauri ? invoke('open_search').catch(() => {}) : Promise.resolve());
+export const toggleBoard = () => (isTauri ? invoke('toggle_board').catch(() => {}) : Promise.resolve());
+export const dockSetExpanded = (expanded: boolean) => (isTauri ? invoke('dock_set_expanded', { expanded }).catch(() => {}) : Promise.resolve());
+
 let mockVol = { level: 0.6, muted: false };
 export const getStatus = async (): Promise<SysStatus> => (isTauri
   ? invoke<SysStatus>('get_status').catch(() => ({ battery: null, volume: null, wifi: null }))

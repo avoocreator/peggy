@@ -217,6 +217,7 @@ export function Settings() {
 
       <section><h3>tampilan & sistem</h3>
         <div className="row"><label>Skala UI</label><input type="range" min={0.9} max={1.3} step={0.05} value={s.uiScale} aria-label="skala ui" onChange={(e) => updateSettings({ uiScale: +e.target.value })} /></div>
+        <div className="row"><label>Ukuran Dock Bar<small>{Math.round((s.dockScale ?? 1) * 100)}%</small></label><input type="range" min={0.75} max={1.3} step={0.05} value={s.dockScale ?? 1} aria-label="ukuran dock bar" onChange={(e) => updateSettings({ dockScale: +e.target.value })} /></div>
         <div className="row"><label>Kurangi gerakan</label><select value={s.reduceMotion} onChange={(e) => updateSettings({ reduceMotion: e.target.value as 'system' | 'on' | 'off' })}><option value="system">ikuti Windows</option><option value="on">ya</option><option value="off">tidak</option></select></div>
         <div className="row"><label>Mode hemat<small>animasi berhenti saat papan di belakang</small></label><Switch on={s.lowPower} set={(v) => updateSettings({ lowPower: v })} label="mode hemat" /></div>
         <div className="row"><label>Carry-over tugas<small>tugas belum selesai pindah ke hari ini</small></label><Switch on={s.carryOver} set={(v) => updateSettings({ carryOver: v })} label="carry-over" /></div>

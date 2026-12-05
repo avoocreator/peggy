@@ -30,6 +30,25 @@
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
       },
       {
+        "label": "dock",
+        "title": "Peg-Dock Bar",
+        "url": "index.html?w=dock",
+        "visible": true,
+        "decorations": false,
+        "transparent": true,
+        "resizable": false,
+        "skipTaskbar": true,
+        "alwaysOnTop": true,
+        "maximizable": false,
+        "minimizable": false,
+        "shadow": false,
+        "width": 1160,
+        "height": 96,
+        "x": 220,
+        "y": 804,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
+      },
+      {
         "label": "capture",
         "title": "Catat cepat",
         "url": "index.html?w=capture",

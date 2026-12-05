@@ -7,6 +7,7 @@ import { setStageScale, stageScale } from '../lib/hooks';
 import { clamp } from '../lib/ids';
 import { sfx } from '../audio/engine';
 import { T } from '../lib/strings';
+import { isTauri } from '../lib/tauri';
 
 import { Stickies } from '../widgets/stickies/Stickies';
 import { Pins } from '../widgets/pins/Pins';
@@ -74,7 +75,6 @@ function W({ inst, i }: { inst: WidgetInst; i: number }) {
     const up = () => {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
       el.classList.remove('dragging');
-      // commit dari posisi saat ini (tanpa lompatan), lalu transisi left/top menariknya ke titik grid
       el.style.transition = 'none'; el.style.left = `${nx}px`; el.style.top = `${ny}px`; el.style.translate = '';
       void el.offsetWidth; el.style.transition = '';
       moveWidget(inst.id, nx, ny); sfx('paper-stick', { gain: .8 });
@@ -126,7 +126,6 @@ export function Board() {
     const fit = () => {
       const k = Math.min(innerWidth / STAGE.w, innerHeight / STAGE.h);
       const s = Math.max(0.3, k * uiScale);
-      // uiScale > 1 memperbesar dari tengah; konten tetap terpusat
       const left = (innerWidth - STAGE.w * s) / 2, top = (innerHeight - STAGE.h * s) / 2;
       if (stage.current) stage.current.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
       stageBox.left = left; stageBox.top = top; stageBox.scale = s; setStageScale(s);
@@ -150,7 +149,8 @@ export function Board() {
         {empty && !panel && <EmptyState />}
         <Controls />
       </div>
-      <AppDock />
+      {/* Di desktop Tauri, dock berjalan sebagai jendela overlay always-on-top terpisah (?w=dock). */}
+      {!isTauri && <AppDock />}
       {drop && <div className="dropzone"><span>{T.pinDrop}</span></div>}
     </>
   );

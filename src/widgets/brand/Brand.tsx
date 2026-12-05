@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { useData } from '../../store/store';
 import { useEffectiveTheme } from '../../lib/hooks';
 import { T } from '../../lib/strings';
@@ -5,7 +6,7 @@ import { sfx } from '../../audio/engine';
 import { ClipDeco } from '../common';
 
 const L = 'var(--line)';
-const ART: Record<string, JSX.Element> = {
+const ART: Record<string, ReactElement> = {
   sunny: (<svg viewBox="0 0 140 140">{[0, 72, 144, 216, 288].map((a) => (<g key={a} transform={`rotate(${a} 70 70)`}><g className="petal"><ellipse cx="70" cy="30" rx="18" ry="26" fill="#f08bb4" stroke={L} strokeWidth="3.500" /></g></g>))}<circle cx="70" cy="70" r="20" fill="#f5b81c" stroke={L} strokeWidth="3.500" /><circle cx="64" cy="64" r="5" fill="#fff" opacity=".5" /></svg>),
   midnight: (<svg viewBox="0 0 140 140"><path d="M96 20a52 52 0 1 0 28 76A44 44 0 0 1 96 20z" fill="#ffd98a" stroke={L} strokeWidth="3.500" strokeLinejoin="round" /><g className="star"><path d="M104 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff4c4" stroke={L} strokeWidth="2" /></g><circle cx="46" cy="96" r="5" fill="#fff4c4" className="star" /></svg>),
   matcha: (<svg viewBox="0 0 140 140"><path d="M70 126V60" stroke={L} strokeWidth="5" strokeLinecap="round" />{[[-1, 40], [1, 62], [-1, 84]].map(([s, y], i) => (<path key={i} className="petal" d={`M70 ${y + 22}c${s * 44} -4 ${s * 50} -34 ${s * 46} -48c${-s * 30} 6 ${-s * 46} 20 ${-s * 46} 48z`} fill={i === 1 ? '#6ea143' : '#8dbb5c'} stroke={L} strokeWidth="3.500" strokeLinejoin="round" />))}<path d="M70 40c-18 -6 -16 -26 0 -34c16 8 18 28 0 34z" fill="#8dbb5c" stroke={L} strokeWidth="3.500" /></svg>),

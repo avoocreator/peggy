@@ -1,26 +1,182 @@
-//! Jendela papan (selalu di dasar, di atas wallpaper) dan jendela Quick Capture.
-//! Perilaku khusus Windows (Win+D, multi-monitor, DPI) perlu diuji di perangkat nyata.
+//! Jendela papan (bertahan saat Win+D di atas wallpaper), jendela Dock overlay (always-on-top + hot-edge fullscreen),
+//! dan jendela Quick Capture.
 use serde::Serialize;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Window, WindowEvent};
 
+use crate::desk;
 use crate::storage::{read_monitor, DataDir};
 
 const MAIN: &str = "main";
+const DOCK: &str = "dock";
 const CAPTURE: &str = "capture";
+
+const DOCK_COMPACT_H: i32 = 104;
+const DOCK_EXPANDED_H: i32 = 310;
+
 /// true = papan sengaja dibawa ke depan (hotkey/tray); keeper tidak boleh menurunkannya.
 static FRONT: AtomicBool = AtomicBool::new(false);
 static HIDDEN: AtomicBool = AtomicBool::new(false);
+/// true = dock sedang membuka pratinjau jendela atau menu klik kanan.
+static DOCK_EXPANDED: AtomicBool = AtomicBool::new(false);
+/// true = dock sedang tampil.
+static DOCK_SHOWN: AtomicBool = AtomicBool::new(true);
+
+// Geometri monitor aktif dalam piksel fisik
+static MON_X: AtomicI32 = AtomicI32::new(0);
+static MON_Y: AtomicI32 = AtomicI32::new(0);
+static MON_W: AtomicU32 = AtomicU32::new(1600);
+static MON_H: AtomicU32 = AtomicU32::new(900);
+static MON_SCALE: AtomicU32 = AtomicU32::new(100); // scale_factor * 100
+
+fn dock_bounds(expanded: bool) -> (i32, i32, u32, u32) {
+    let mx = MON_X.load(Ordering::SeqCst);
+    let my = MON_Y.load(Ordering::SeqCst);
+    let mw = MON_W.load(Ordering::SeqCst) as i32;
+    let mh = MON_H.load(Ordering::SeqCst) as i32;
+    let scale = (MON_SCALE.load(Ordering::SeqCst) as f64) / 100.0;
+    let h = ((if expanded { DOCK_EXPANDED_H } else { DOCK_COMPACT_H }) as f64 * scale).round() as i32;
+    let max_w = ((1320.0 * scale).round() as i32).min((mw - 20).max(360));
+    let x = mx + (mw - max_w) / 2;
+    let y = my + mh - h;
+    (x, y, max_w as u32, h as u32)
+}
+
+fn layout_dock(app: &AppHandle) {
+    let Some(dock) = app.get_webview_window(DOCK) else { return };
+    let (x, y, w, h) = dock_bounds(DOCK_EXPANDED.load(Ordering::SeqCst));
+    let _ = dock.set_position(PhysicalPosition::new(x, y));
+    let _ = dock.set_size(PhysicalSize::new(w, h));
+}
 
 fn place(app: &AppHandle, index: usize) {
     let Some(win) = app.get_webview_window(MAIN) else { return };
     let mons = win.available_monitors().unwrap_or_default();
     let mon = mons.get(index).cloned().or_else(|| win.primary_monitor().ok().flatten());
     if let Some(m) = mon {
-        // Layar penuh (menutupi area taskbar), bukan work_area, supaya papan 16:9 pas tanpa pita kosong.
+        MON_X.store(m.position().x, Ordering::SeqCst);
+        MON_Y.store(m.position().y, Ordering::SeqCst);
+        MON_W.store(m.size().width, Ordering::SeqCst);
+        MON_H.store(m.size().height, Ordering::SeqCst);
+        MON_SCALE.store((m.scale_factor() * 100.0).round() as u32, Ordering::SeqCst);
+
         let _ = win.set_position(PhysicalPosition::new(m.position().x, m.position().y));
         let _ = win.set_size(PhysicalSize::new(m.size().width, m.size().height));
+        layout_dock(app);
+    }
+}
+
+#[cfg(windows)]
+mod win32 {
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::*;
+    use windows::Win32::UI::WindowsAndMessaging::*;
+
+    /// Sematkan owner jendela papan ke Progman agar Windows tidak ikut meminimalkan saat Win+D.
+    pub fn attach_to_desktop_owner() {
+        unsafe {
+            let Ok(main_hwnd) = FindWindowW(PCWSTR::null(), w!("Peg-Dock")) else { return };
+            let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) else { return };
+            if main_hwnd.0.is_null() || progman.0.is_null() { return; }
+            #[cfg(target_pointer_width = "64")]
+            {
+                let _ = SetWindowLongPtrW(main_hwnd, GWLP_HWNDPARENT, progman.0 as isize);
+            }
+            #[cfg(target_pointer_width = "32")]
+            {
+                let _ = SetWindowLongW(main_hwnd, GWLP_HWNDPARENT, progman.0 as i32);
+            }
+            let _ = SetWindowPos(
+                main_hwnd,
+                HWND_BOTTOM,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+    }
+
+    pub fn keep_main_on_bottom() {
+        unsafe {
+            let Ok(main_hwnd) = FindWindowW(PCWSTR::null(), w!("Peg-Dock")) else { return };
+            let mut changed = false;
+            if IsIconic(main_hwnd).as_bool() {
+                let _ = ShowWindow(main_hwnd, SW_RESTORE);
+                changed = true;
+            }
+            if !IsWindowVisible(main_hwnd).as_bool() {
+                let _ = ShowWindow(main_hwnd, SW_SHOWNOACTIVATE);
+                changed = true;
+            }
+            if changed {
+                let _ = SetWindowPos(
+                    main_hwnd,
+                    HWND_BOTTOM,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
+        }
+    }
+
+    pub fn raise_dock_topmost() {
+        unsafe {
+            let Ok(dock_hwnd) = FindWindowW(PCWSTR::null(), w!("Peg-Dock Bar")) else { return };
+            let _ = ShowWindow(dock_hwnd, SW_SHOWNOACTIVATE);
+            let _ = SetWindowPos(
+                dock_hwnd,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+        }
+    }
+
+    pub fn cursor_pos() -> Option<(i32, i32)> {
+        unsafe {
+            let mut pt = POINT::default();
+            GetCursorPos(&mut pt).ok()?;
+            Some((pt.x, pt.y))
+        }
+    }
+
+    /// True jika ada jendela aplikasi lain (bukan Peg-Dock / Desktop) yang menutupi tepi bawah monitor (maximized/fullscreen).
+    pub fn foreground_covers_bottom(mx: i32, my: i32, mw: i32, mh: i32) -> bool {
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.0.is_null() || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
+                return false;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(fg, Some(&mut pid));
+            if pid == std::process::id() {
+                return false;
+            }
+            let mut cls = [0u16; 64];
+            let n = GetClassNameW(fg, &mut cls) as usize;
+            let c = String::from_utf16_lossy(&cls[..n]);
+            if c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" {
+                return false;
+            }
+            let mut r = RECT::default();
+            if GetWindowRect(fg, &mut r).is_err() {
+                return false;
+            }
+            let mon_bottom = my + mh;
+            let mon_right = mx + mw;
+            let covers_y = r.bottom >= mon_bottom - 48 && r.top <= my + 120;
+            let covers_x = r.right > mx + 120 && r.left < mon_right - 120;
+            covers_y && covers_x
+        }
     }
 }
 
@@ -30,6 +186,8 @@ fn to_back(app: &AppHandle) {
         let _ = w.set_always_on_top(false);
         let _ = w.set_always_on_bottom(true);
     }
+    #[cfg(windows)]
+    win32::keep_main_on_bottom();
     let _ = app.emit("board:front", false);
 }
 
@@ -40,9 +198,10 @@ fn to_front(app: &AppHandle) {
     let _ = w.set_always_on_bottom(false);
     let _ = w.show();
     let _ = w.unminimize();
-    // Tetap topmost selama papan di depan: menutupi taskbar penuh. Kembali ke dasar saat fokus hilang.
     let _ = w.set_always_on_top(true);
     let _ = w.set_focus();
+    #[cfg(windows)]
+    win32::raise_dock_topmost();
     let _ = app.emit("board:front", true);
     let _ = app.emit("board:visible", true);
 }
@@ -58,38 +217,89 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         let _ = w.show();
         let _ = w.set_always_on_bottom(true);
     }
-    // Keeper: setelah Win+D / minimize, kembalikan papan ke dasar.
-    // Hanya Windows: di Linux, memanggil ulang tiap detik bisa mengganggu window manager.
+    if let Some(dock) = app.get_webview_window(DOCK) {
+        let _ = dock.set_always_on_top(true);
+        let _ = dock.show();
+    }
+
     #[cfg(windows)]
-    let h = app.clone();
-    #[cfg(windows)]
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(1500));
-        if HIDDEN.load(Ordering::SeqCst) || FRONT.load(Ordering::SeqCst) {
-            continue;
-        }
-        if let Some(w) = h.get_webview_window(MAIN) {
-            if w.is_minimized().unwrap_or(false) {
-                let _ = w.unminimize();
+    {
+        win32::attach_to_desktop_owner();
+        win32::raise_dock_topmost();
+
+        // Keeper papan (tahan Win+D) + penjaga taskbar Windows tetap tersembunyi tanpa spam redraw
+        let h_board = app.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(450));
+            desk::enforce_taskbar_hidden();
+            if HIDDEN.load(Ordering::SeqCst) || FRONT.load(Ordering::SeqCst) {
+                continue;
             }
-            if !w.is_visible().unwrap_or(true) {
-                let _ = w.show();
+            win32::keep_main_on_bottom();
+            if let Some(w) = h_board.get_webview_window(MAIN) {
+                if w.is_minimized().unwrap_or(false) {
+                    let _ = w.unminimize();
+                }
             }
-            let _ = w.set_always_on_bottom(true);
-        }
-    });
+        });
+
+        // Hot-edge watcher untuk Dock: hanya panggil show/hide/raise saat state benar-benar berubah agar tidak berkedip
+        let h_dock = app.clone();
+        std::thread::spawn(move || {
+            let mut last_hover = Instant::now();
+            loop {
+                std::thread::sleep(Duration::from_millis(85));
+                let Some(dock) = h_dock.get_webview_window(DOCK) else { continue };
+                let mx = MON_X.load(Ordering::SeqCst);
+                let my = MON_Y.load(Ordering::SeqCst);
+                let mw = MON_W.load(Ordering::SeqCst) as i32;
+                let mh = MON_H.load(Ordering::SeqCst) as i32;
+                let mon_bottom = my + mh;
+
+                let covered = !FRONT.load(Ordering::SeqCst) && win32::foreground_covers_bottom(mx, my, mw, mh);
+                if !covered {
+                    if !DOCK_SHOWN.swap(true, Ordering::SeqCst) {
+                        let _ = dock.show();
+                        win32::raise_dock_topmost();
+                    }
+                    continue;
+                }
+
+                let Some((cx, cy)) = win32::cursor_pos() else { continue };
+                let in_mon_x = cx >= mx && cx <= mx + mw;
+                let expanded = DOCK_EXPANDED.load(Ordering::SeqCst);
+                let (dx, dy, dw, dh) = dock_bounds(expanded);
+                let in_hot_edge = in_mon_x && cy >= mon_bottom - 4 && cy <= mon_bottom;
+                let in_dock_zone = cx >= dx - 16 && cx <= dx + dw as i32 + 16 && cy >= dy - 8 && cy <= dy + dh as i32;
+
+                if in_hot_edge || (DOCK_SHOWN.load(Ordering::SeqCst) && (in_dock_zone || expanded)) {
+                    last_hover = Instant::now();
+                    if !DOCK_SHOWN.swap(true, Ordering::SeqCst) {
+                        let _ = dock.show();
+                        win32::raise_dock_topmost();
+                        let _ = h_dock.emit("dock:reveal", true);
+                    }
+                } else if DOCK_SHOWN.load(Ordering::SeqCst) && last_hover.elapsed() > Duration::from_millis(450) {
+                    DOCK_SHOWN.store(false, Ordering::SeqCst);
+                    let _ = dock.hide();
+                    let _ = h_dock.emit("dock:reveal", false);
+                }
+            }
+        });
+    }
     Ok(())
 }
 
 pub fn on_window_event(win: &Window, event: &WindowEvent) {
     let app = win.app_handle();
     match (win.label(), event) {
-        // Papan tidak pernah ditutup lewat Alt+F4: cukup disembunyikan ke tray.
         (MAIN, WindowEvent::CloseRequested { api, .. }) => {
             api.prevent_close();
             hide_board(app);
         }
-        // Setelah kehilangan fokus, papan kembali ke dasar.
+        (DOCK, WindowEvent::CloseRequested { api, .. }) => {
+            api.prevent_close();
+        }
         (MAIN, WindowEvent::Focused(false)) => {
             if FRONT.load(Ordering::SeqCst) {
                 to_back(app);
@@ -117,6 +327,13 @@ pub fn toggle_board(app: AppHandle) {
         to_back(&app);
     } else {
         to_front(&app);
+    }
+}
+
+#[tauri::command]
+pub fn dock_set_expanded(app: AppHandle, expanded: bool) {
+    if DOCK_EXPANDED.swap(expanded, Ordering::SeqCst) != expanded {
+        layout_dock(&app);
     }
 }
 

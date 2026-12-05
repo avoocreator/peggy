@@ -1,5 +1,5 @@
-//! Peg-Dock: daftar jendela terbuka, ikon aplikasi, status sistem (baterai/volume/wifi),
-//! dan autohide taskbar. Implementasi penuh hanya untuk Windows; platform lain mengembalikan data kosong.
+//! Peg-Dock: daftar semua jendela terbuka (multi-window), ikon aplikasi, pratinjau jendela (thumbnail),
+//! tombol Start/Search (Win / Win+S), kontrol jendela (aktivasi/tutup/end task), status sistem, dan sembunyikan taskbar Windows.
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -28,7 +28,17 @@ pub fn activate_window(id: isize) { imp::activate(id) }
 #[tauri::command]
 pub fn close_window(id: isize) { imp::close(id) }
 #[tauri::command]
+pub fn kill_window_process(id: isize) { imp::kill_process(id) }
+#[tauri::command]
 pub fn app_icon(path: String) -> Option<String> { imp::icon(&path) }
+#[tauri::command]
+pub async fn window_preview(id: isize) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || imp::window_preview(id)).await.ok().flatten()
+}
+#[tauri::command]
+pub fn open_start_menu() { imp::open_start_menu() }
+#[tauri::command]
+pub fn open_search() { imp::open_search() }
 #[tauri::command]
 pub async fn get_status() -> Status {
     tauri::async_runtime::spawn_blocking(imp::status).await.unwrap_or_default()
@@ -40,13 +50,24 @@ pub async fn set_volume(level: f32, muted: bool) {
 #[tauri::command]
 pub fn set_taskbar_hidden(hidden: bool) { imp::taskbar_hidden(hidden) }
 pub fn restore_taskbar() { imp::restore_taskbar() }
+pub fn enforce_taskbar_hidden() { imp::enforce_taskbar_hidden() }
 
-/// Buka aplikasi hanya jika path-nya ada di daftar dock.
+/// Buka aplikasi tersemat di dock.
 #[tauri::command]
 pub fn launch_app(app: AppHandle, dir: State<DataDir>, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     if path.contains("..") || !pinned_paths(&dir.0).iter().any(|p| p == &path) {
         return Err("aplikasi tidak ada di dock".into());
+    }
+    app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Buka instance/jendela baru dari aplikasi yang sedang berjalan atau tersemat di dock (menu klik kanan).
+#[tauri::command]
+pub fn launch_exe(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if path.is_empty() || path.contains("..") {
+        return Err("path tidak valid".into());
     }
     app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
 }
@@ -57,7 +78,7 @@ mod imp {
     use base64::Engine;
     use std::collections::HashMap;
     use std::ffi::c_void;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::Mutex;
     use windows::core::{w, PCWSTR, PWSTR};
     use windows::Win32::Foundation::*;
@@ -72,8 +93,20 @@ mod imp {
     use windows::Win32::UI::Shell::*;
     use windows::Win32::UI::WindowsAndMessaging::*;
 
+    #[link(name = "user32")]
+    extern "system" {
+        fn PrintWindow(hwnd: *mut c_void, hdc_blt: *mut c_void, n_flags: u32) -> i32;
+        fn keybd_event(b_vk: u8, b_scan: u8, dw_flags: u32, dw_extra_info: usize);
+        fn SwitchToThisWindow(hwnd: *mut c_void, f_alt_tab: i32);
+    }
+
+    const VK_LWIN: u8 = 0x5B;
+    const VK_S: u8 = 0x53;
+    const KEYEVENTF_KEYUP: u32 = 0x0002;
+
     static ICONS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
     static ORIG_TASKBAR: AtomicU32 = AtomicU32::new(u32::MAX);
+    static WANT_HIDDEN: AtomicBool = AtomicBool::new(false);
 
     fn hwnd_of(id: isize) -> HWND { HWND(id as *mut c_void) }
 
@@ -102,26 +135,25 @@ mod imp {
         let mut cls = [0u16; 64];
         let n = GetClassNameW(hwnd, &mut cls) as usize;
         let c = String::from_utf16_lossy(&cls[..n]);
-        if c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" { return TRUE; }
+        if c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" { return TRUE; }
         out.push(hwnd);
         TRUE
     }
 
+    /// Kembalikan SEMUA jendela aplikasi terbuka (termasuk banyak jendela dari app yang sama, mis. 2 jendela Firefox).
     pub fn list_windows() -> Vec<OpenWindow> {
         let mut hs: Vec<HWND> = Vec::new();
+        let fg = unsafe { GetForegroundWindow() };
         unsafe { let _ = EnumWindows(Some(enum_proc), LPARAM(&mut hs as *mut Vec<HWND> as isize)); }
         let mut out = Vec::new();
-        let mut seen = std::collections::HashSet::new();
         for h in hs {
             let Some(exe) = (unsafe { exe_of(h) }) else { continue };
             let n = unsafe { GetWindowTextLengthW(h) } as usize;
             let mut t = vec![0u16; n + 1];
             let got = unsafe { GetWindowTextW(h, &mut t) } as usize;
             let title = String::from_utf16_lossy(&t[..got]);
-            // satu tag per aplikasi (jendela pertama saja)
-            if !seen.insert(exe.to_lowercase()) { continue; }
             let icon = icon(&exe);
-            out.push(OpenWindow { id: h.0 as isize, title, name: base_name(&exe), exe, icon, active: false });
+            out.push(OpenWindow { id: h.0 as isize, title, name: base_name(&exe), exe, icon, active: h == fg });
         }
         out
     }
@@ -129,12 +161,149 @@ mod imp {
     pub fn activate(id: isize) {
         let h = hwnd_of(id);
         unsafe {
+            if !IsWindow(h).as_bool() { return; }
             if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); }
+            // SwitchToThisWindow lebih andal untuk jendela yang sulit diaktifkan (termasuk sebagian jendela sistem)
+            SwitchToThisWindow(h.0, 1);
+            let _ = BringWindowToTop(h);
             let _ = SetForegroundWindow(h);
         }
     }
+
     pub fn close(id: isize) {
         unsafe { let _ = PostMessageW(hwnd_of(id), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+    }
+
+    pub fn kill_process(id: isize) {
+        let h = hwnd_of(id);
+        unsafe {
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            if pid == 0 || pid == std::process::id() { return; }
+            if let Ok(proc_h) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+                let _ = TerminateProcess(proc_h, 1);
+                let _ = CloseHandle(proc_h);
+            }
+        }
+    }
+
+    fn is_all_black(px: &[u8]) -> bool {
+        // Sampel tiap 32 piksel agar cepat
+        let mut non_zero = 0usize;
+        for chunk in px.chunks(4).step_by(32) {
+            if chunk.len() >= 3 && (chunk[0] > 4 || chunk[1] > 4 || chunk[2] > 4) {
+                non_zero += 1;
+                if non_zero > 6 { return false; }
+            }
+        }
+        true
+    }
+
+    /// Tangkap pratinjau jendela (thumbnail) dengan beberapa fallback agar Firefox/Chrome/Electron tetap muncul.
+    pub fn window_preview(id: isize) -> Option<String> {
+        let h = hwnd_of(id);
+        unsafe {
+            if !IsWindow(h).as_bool() || !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+                return None;
+            }
+            let mut rect = RECT::default();
+            if GetWindowRect(h, &mut rect).is_err() { return None; }
+            let w = rect.right - rect.left;
+            let hh = rect.bottom - rect.top;
+            if w <= 24 || hh <= 24 || w > 8000 || hh > 8000 { return None; }
+
+            let screen_dc = GetDC(None);
+            if screen_dc.is_invalid() { return None; }
+            let mem_dc = CreateCompatibleDC(screen_dc);
+            let bmp = CreateCompatibleBitmap(screen_dc, w, hh);
+            let old = SelectObject(mem_dc, bmp);
+
+            let mut bmi = BITMAPINFO::default();
+            bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+            bmi.bmiHeader.biWidth = w;
+            bmi.bmiHeader.biHeight = -hh; // top-down
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB.0;
+            let mut px = vec![0u8; (w as usize) * (hh as usize) * 4];
+
+            let mut captured = false;
+
+            // Strategi 1: PrintWindow(PW_RENDERFULLCONTENT = 2)
+            if PrintWindow(h.0, mem_dc.0, 2) != 0 {
+                let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
+                if lines != 0 && !is_all_black(&px) { captured = true; }
+            }
+
+            // Strategi 2: PrintWindow(0)
+            if !captured && PrintWindow(h.0, mem_dc.0, 0) != 0 {
+                let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
+                if lines != 0 && !is_all_black(&px) { captured = true; }
+            }
+
+            // Strategi 3: BitBlt dari Window DC
+            if !captured {
+                let win_dc = GetWindowDC(h);
+                if !win_dc.is_invalid() {
+                    if BitBlt(mem_dc, 0, 0, w, hh, win_dc, 0, 0, SRCCOPY).is_ok() {
+                        let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
+                        if lines != 0 && !is_all_black(&px) { captured = true; }
+                    }
+                    ReleaseDC(h, win_dc);
+                }
+            }
+
+            // Strategi 4: BitBlt dari layar di area jendela (ampuh untuk GPU-accelerated browser yang sedang tampil)
+            if !captured && BitBlt(mem_dc, 0, 0, w, hh, screen_dc, rect.left, rect.top, SRCCOPY).is_ok() {
+                let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
+                if lines != 0 && !is_all_black(&px) { captured = true; }
+            }
+
+            let mut result = None;
+            if captured {
+                for p in px.chunks_mut(4) { p.swap(0, 2); p[3] = 255; }
+                if let Some(img) = image::RgbaImage::from_raw(w as u32, hh as u32, px) {
+                    let tw = 240u32;
+                    let th = ((hh as f32 / w as f32) * tw as f32).round().clamp(76.0, 146.0) as u32;
+                    let thumb = image::imageops::resize(&img, tw, th, image::imageops::FilterType::Triangle);
+                    let rgb = image::DynamicImage::ImageRgba8(thumb).to_rgb8();
+                    let mut buf = std::io::Cursor::new(Vec::new());
+                    if rgb.write_to(&mut buf, image::ImageFormat::Jpeg).is_ok() {
+                        result = Some(format!(
+                            "data:image/jpeg;base64,{}",
+                            base64::engine::general_purpose::STANDARD.encode(buf.into_inner())
+                        ));
+                    }
+                }
+            }
+
+            SelectObject(mem_dc, old);
+            let _ = DeleteObject(bmp);
+            let _ = DeleteDC(mem_dc);
+            ReleaseDC(None, screen_dc);
+            result
+        }
+    }
+
+    /// Buka Start Menu Windows lewat simulasi tombol Win (bekerja penuh meski Shell_TrayWnd disembunyikan).
+    pub fn open_start_menu() {
+        std::thread::spawn(|| unsafe {
+            keybd_event(VK_LWIN, 0, 0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, 0);
+        });
+    }
+
+    /// Buka Windows Search lewat simulasi Win + S (cepat & konsisten di Windows 10/11).
+    pub fn open_search() {
+        std::thread::spawn(|| unsafe {
+            keybd_event(VK_LWIN, 0, 0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            keybd_event(VK_S, 0, 0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            keybd_event(VK_S, 0, KEYEVENTF_KEYUP, 0);
+            keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, 0);
+        });
     }
 
     pub fn icon(path: &str) -> Option<String> {
@@ -160,7 +329,7 @@ mod imp {
                 let mut bmi = BITMAPINFO::default();
                 bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
                 bmi.bmiHeader.biWidth = w;
-                bmi.bmiHeader.biHeight = -h; // top-down
+                bmi.bmiHeader.biHeight = -h;
                 bmi.bmiHeader.biPlanes = 1;
                 bmi.bmiHeader.biBitCount = 32;
                 bmi.bmiHeader.biCompression = BI_RGB.0;
@@ -170,7 +339,7 @@ mod imp {
                 ReleaseDC(None, dc);
                 if lines != 0 {
                     let has_alpha = px.chunks(4).any(|p| p[3] != 0);
-                    for p in px.chunks_mut(4) { p.swap(0, 2); if !has_alpha { p[3] = 255; } } // BGRA -> RGBA
+                    for p in px.chunks_mut(4) { p.swap(0, 2); if !has_alpha { p[3] = 255; } }
                     if let Some(img) = image::RgbaImage::from_raw(w as u32, h as u32, px) {
                         let mut buf = std::io::Cursor::new(Vec::new());
                         if img.write_to(&mut buf, image::ImageFormat::Png).is_ok() {
@@ -231,7 +400,25 @@ mod imp {
         }
     }
 
+    unsafe fn set_tray_windows_visible(show: bool) {
+        let cmd = if show { SW_SHOW } else { SW_HIDE };
+        if let Ok(tb) = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) {
+            let _ = ShowWindow(tb, cmd);
+        }
+        let mut sec = HWND(std::ptr::null_mut());
+        loop {
+            match FindWindowExW(None, sec, w!("Shell_SecondaryTrayWnd"), PCWSTR::null()) {
+                Ok(found) if !found.0.is_null() => {
+                    let _ = ShowWindow(found, cmd);
+                    sec = found;
+                }
+                _ => break,
+            }
+        }
+    }
+
     pub fn taskbar_hidden(hidden: bool) {
+        WANT_HIDDEN.store(hidden, Ordering::SeqCst);
         unsafe {
             let Ok(tb) = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) else { return };
             let mut abd = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, hWnd: tb, ..Default::default() };
@@ -241,9 +428,24 @@ mod imp {
             let want = if hidden { orig | ABS_AUTOHIDE } else { orig };
             abd.lParam = LPARAM(want as isize);
             SHAppBarMessage(ABM_SETSTATE, &mut abd);
+            set_tray_windows_visible(!hidden);
         }
     }
+
+    pub fn enforce_taskbar_hidden() {
+        if !WANT_HIDDEN.load(Ordering::SeqCst) { return; }
+        unsafe {
+            if let Ok(tb) = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) {
+                if IsWindowVisible(tb).as_bool() {
+                    let _ = ShowWindow(tb, SW_HIDE);
+                }
+            }
+        }
+    }
+
     pub fn restore_taskbar() {
+        WANT_HIDDEN.store(false, Ordering::SeqCst);
+        unsafe { set_tray_windows_visible(true); }
         if ORIG_TASKBAR.load(Ordering::SeqCst) != u32::MAX { taskbar_hidden(false); }
     }
 }
@@ -254,7 +456,11 @@ mod imp {
     pub fn list_windows() -> Vec<OpenWindow> { vec![] }
     pub fn activate(_: isize) {}
     pub fn close(_: isize) {}
+    pub fn kill_process(_: isize) {}
     pub fn icon(_: &str) -> Option<String> { None }
+    pub fn window_preview(_: isize) -> Option<String> { None }
+    pub fn open_start_menu() {}
+    pub fn open_search() {}
     pub fn status() -> Status {
         let cap = std::fs::read_to_string("/sys/class/power_supply/BAT0/capacity").ok().and_then(|s| s.trim().parse::<u32>().ok());
         let charging = std::fs::read_to_string("/sys/class/power_supply/BAT0/status").map(|s| s.trim() == "Charging").unwrap_or(false);
@@ -262,5 +468,6 @@ mod imp {
     }
     pub fn set_volume(_: f32, _: bool) {}
     pub fn taskbar_hidden(_: bool) {}
+    pub fn enforce_taskbar_hidden() {}
     pub fn restore_taskbar() {}
 }
