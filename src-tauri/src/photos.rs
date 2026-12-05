@@ -1,4 +1,3 @@
-//! Impor foto polaroid: salin, kecilkan (sisi terpanjang 800 px), kompres JPEG. File asli tidak disentuh.
 use image::codecs::jpeg::JpegEncoder;
 use image::GenericImageView;
 use std::time::{SystemTime, UNIX_EPOCH};

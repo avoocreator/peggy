@@ -6,7 +6,6 @@ import { award, revoke, spend, todoQualifies, CATALOG } from './rewards';
 import { sfx } from '../audio/engine';
 import { T } from '../lib/strings';
 
-// ---------- toast ----------
 export function toast(text: string, action?: { label: string; run: () => void }, ttl = 5000): void {
   const id = nid('t');
   setState((s) => ({ ...s, ui: { ...s.ui, toasts: [...s.ui.toasts.slice(-3), { id, text, action, ttl }] } }));
@@ -17,7 +16,7 @@ export function dismissToast(id: string): void {
 }
 export function petReact(kind: 'happy' | 'click'): void { setUi({ petReact: { kind, at: Date.now() } }); }
 
-// ---------- To-Do ----------
+// Konten
 const mapToday = (d: AppData, fn: (l: Todo[]) => Todo[], day = dateKey()): AppData => ({
   ...d, todos: { byDate: { ...d.todos.byDate, [day]: fn(d.todos.byDate[day] ?? []) } },
 });
@@ -77,7 +76,6 @@ export function reorderTodo(from: number, to: number, day = dateKey()): void {
   mutate((d) => mapToday(d, (l) => { const c = [...l]; const [m] = c.splice(from, 1); c.splice(to, 0, m); return c; }, day));
 }
 
-/** Pindahkan tugas belum selesai dari hari-hari lalu ke hari ini, tepat sekali per tugas. */
 export function carryOverData(d: AppData, today = dateKey()): AppData {
   if (!d.settings.carryOver) return d;
   const keys = Object.keys(d.todos.byDate).filter((k) => k < today).sort();
@@ -100,7 +98,6 @@ export function carryOverData(d: AppData, today = dateKey()): AppData {
 }
 export const runCarryOver = () => mutate((d) => carryOverData(d));
 
-// ---------- Sticky ----------
 export const STICKY_COLORS = ['yellow', 'pink', 'sage', 'blue', 'theme'] as const;
 const maxZ = (d: AppData) => d.stickies.reduce((m, s) => Math.max(m, s.z), 0);
 
@@ -137,7 +134,6 @@ export function deleteSticky(id: string): void {
   toast(`sticky ${T.deleted}`, { label: T.undo, run: () => { mutate((x) => ({ ...x, stickies: [...x.stickies, item] })); sfx('paper-stick'); } });
 }
 
-// ---------- Pin ----------
 export function addPin(path: string, kind: 'file' | 'folder', pos: { x: number; y: number }): void {
   const base = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
   const dot = base.lastIndexOf('.');
@@ -157,7 +153,6 @@ export function removePin(id: string): void {
   if (item) toast(`pin ${T.deleted}`, { label: T.undo, run: () => { mutate((d) => ({ ...d, pins: [...d.pins, item] })); sfx('paper-stick'); } });
 }
 
-// ---------- Layout & settings ----------
 export function setLayout(id: string, x: number, y: number): void {
   mutate((d) => ({ ...d, layout: { ...d.layout, [id]: { x, y } } }));
 }
@@ -166,7 +161,6 @@ export function updateSettings(p: Partial<Settings>): void {
   mutate((d) => ({ ...d, settings: { ...d.settings, ...p } }));
 }
 
-// ---------- Journal ----------
 export const emptyEntry = (): JournalEntry => ({ mood: 0, gratitude: ['', '', ''], text: '', updatedAt: Date.now(), coinRef: null });
 export function saveJournal(day: string, p: Partial<JournalEntry>): void {
   mutate((d) => {
@@ -174,7 +168,6 @@ export function saveJournal(day: string, p: Partial<JournalEntry>): void {
     return { ...d, journal: { byDate: { ...d.journal.byDate, [day]: { ...cur, ...p, updatedAt: Date.now() } } } };
   });
 }
-/** Dipanggil saat buku ditutup: koin sekali per hari bila ada isi yang bermakna. */
 export function finishJournal(day: string): void {
   mutate((d) => {
     const e = d.journal.byDate[day];
@@ -193,12 +186,11 @@ export function appendToJournalDraft(text: string): void {
   saveJournal(day, { text: (cur.text ? cur.text + '\n' : '') + text });
 }
 
-// ---------- Polaroid ----------
 export function setPolaroid(id: string, p: { file?: string | null; caption?: string; frame?: PhotoFrameStyle }): void {
   mutate((d) => ({ ...d, polaroids: d.polaroids.map((s) => (s.id === id ? { ...s, ...p } : s)) }));
 }
 
-// ---------- Ekonomi & pet ----------
+// Ekonomi
 export function buyItem(id: string): boolean {
   const it = CATALOG.find((c) => c.id === id);
   if (!it) return false;
@@ -227,16 +219,14 @@ export function setPetLock(locked: boolean, id?: PetId): void {
 
 export { pick };
 
-// ---------- Widget (sandbox) ----------
+// Widget
 export const SNAP = 20;
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
-// Riwayat undo/redo untuk susunan widget (per sesi, per papan).
 const past: WidgetInst[][] = [];
 const future: WidgetInst[][] = [];
 const pushHist = () => setUi({ hist: { u: past.length, r: future.length } });
 export function clearHistory(): void { past.length = 0; future.length = 0; pushHist(); }
-/** Ubah daftar widget dan catat ke riwayat. */
 function commit(fn: (w: WidgetInst[]) => WidgetInst[]): void {
   const cur = getState().data.widgets;
   const next = fn(cur);
@@ -280,7 +270,6 @@ export function moveWidget(id: string, x: number, y: number): void {
 export function scaleWidget(id: string, s: number): void {
   commit((list) => list.map((o) => (o.id === id ? { ...o, s: Math.round(clamp(s, 0.6, 1.6) * 20) / 20 } : o)));
 }
-/** Pengaturan per-widget. record=false untuk ketikan (tidak masuk riwayat). */
 export function updateWidget(id: string, patch: Partial<Pick<WidgetInst, 'title' | 'tint' | 'locked'>>, record = true): void {
   if (record) commit((list) => list.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   else mutate((d) => ({ ...d, widgets: d.widgets.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
@@ -320,7 +309,7 @@ export function applyTemplate(t: { type: WidgetType; x: number; y: number; s?: n
   sfx('unlock');
 }
 
-// ---------- Banyak papan ----------
+// Papan
 export function switchBoard(id: string): void {
   const d = getState().data;
   if (id === d.board || !d.boards.some((b) => b.id === id)) return;
@@ -356,7 +345,6 @@ export function nextBoard(dir: 1 | -1): void {
   switchBoard(d.boards[(i + dir + d.boards.length) % d.boards.length].id);
 }
 
-// ---------- Bagikan template papan (kode teks) ----------
 const CODE_PREFIX = 'PEGDOCK1:';
 export function boardCode(): string {
   const d = getState().data;
@@ -364,7 +352,6 @@ export function boardCode(): string {
   const items = d.widgets.map(({ type, x, y, s, title, tint }) => ({ type, x, y, s, title, tint }));
   return CODE_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify({ name, items }))));
 }
-/** Kembalikan jumlah widget yang diimpor, atau null bila kode tidak valid. Isi pribadi (to-do, habit, dst.) tidak ikut. */
 export function importBoardCode(code: string): number | null {
   try {
     const raw = code.trim();
@@ -385,7 +372,7 @@ export function importBoardCode(code: string): number | null {
   } catch { return null; }
 }
 
-// ---------- Dock (aplikasi yang dipin) ----------
+// Dock
 export function addDockApp(path: string, label: string): void {
   mutate((d) => (d.dock.apps.some((a) => a.path.toLowerCase() === path.toLowerCase()) ? d : { ...d, dock: { apps: [...d.dock.apps, { id: nid('a'), path, label }] } }));
   sfx('paper-stick');

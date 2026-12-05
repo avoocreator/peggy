@@ -16,7 +16,7 @@ const SAMPLE: Data = { habits: [{ id: 'a', name: 'minum air', done: { [t]: 1, [y
 
 function streak(h: Habit): number {
   let n = 0; let d = new Date();
-  if (!h.done[dateKey(d)]) d = addDays(d, -1);   // hari ini belum dicentang tidak memutus streak
+  if (!h.done[dateKey(d)]) d = addDays(d, -1);
   while (h.done[dateKey(d)]) { n++; d = addDays(d, -1); }
   return n;
 }
@@ -32,7 +32,6 @@ export function HabitTracker({ inst }: { inst: WidgetInst }) {
     set((d) => ({ habits: d.habits.map((h) => { if (h.id !== id) return h; const done = { ...h.done }; if (done[key]) delete done[key]; else done[key] = 1; return { ...h, done }; }) }));
     sfx(was ? 'uncheck' : 'stamp');
     if (key !== today) return;
-    // Koin: semua kebiasaan hari ini beres (maks. 1x/hari), ditarik kembali bila dibatalkan.
     const hs = getState().data.wdata[inst.id] as Data | undefined;
     const list = hs?.habits ?? [];
     const ref = `habit:${inst.id}:${today}`;

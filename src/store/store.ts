@@ -2,16 +2,16 @@ import { useSyncExternalStore } from 'react';
 import { AppData, defaultData } from './schema';
 
 export interface Ui {
-  visible: boolean;          // papan terlihat (bukan minimize/hidden)
-  front: boolean;            // papan sedang dipanggil ke depan
+  visible: boolean;
+  front: boolean;
   panel: null | 'settings' | 'wardrobe' | 'journal' | 'help' | 'drawer';
   toasts: { id: string; text: string; action?: { label: string; run: () => void }; ttl: number }[];
   petReact: { kind: 'happy' | 'click' | null; at: number };
   now: number;
   saveError: boolean;
   dropActive: boolean;
-  hist: { u: number; r: number };   // jumlah langkah undo/redo yang tersedia
-  boardDir: 1 | -1;                 // arah animasi pindah papan
+  hist: { u: number; r: number };
+  boardDir: 1 | -1;
 }
 export interface AppState { data: AppData; ui: Ui; hydrated: boolean }
 
@@ -34,7 +34,6 @@ export function setState(fn: (s: AppState) => AppState): void {
   subs.forEach((f) => f());
   if (state.data !== prev.data) dataSubs.forEach((f) => f(state.data));
 }
-/** Ubah bagian data dengan fungsi murni. */
 export function mutate(fn: (d: AppData) => AppData): void {
   setState((s) => { const d = fn(s.data); return d === s.data ? s : { ...s, data: d }; });
 }
@@ -42,7 +41,6 @@ export function setUi(p: Partial<Ui>): void {
   setState((s) => ({ ...s, ui: { ...s.ui, ...p } }));
 }
 
-/** Selector harus mengembalikan nilai stabil (primitif atau referensi yang sama). */
 export function useApp<T>(sel: (s: AppState) => T): T {
   return useSyncExternalStore(subscribe, () => sel(state), () => sel(state));
 }

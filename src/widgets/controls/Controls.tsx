@@ -5,7 +5,6 @@ import { coinBalance } from '../../store/rewards';
 import { Icon } from '../common';
 import { sfx } from '../../audio/engine';
 
-/** Kontrol kecil di pojok papan: koin (jika ada pet), tambah widget, edit, pengaturan. */
 export function Controls() {
   const coins = useData(coinBalance);
   const hasPet = useData((d) => d.widgets.some((w) => w.type === 'pet'));

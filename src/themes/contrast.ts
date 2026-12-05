@@ -17,7 +17,6 @@ export function ratio(a: string, b: string): number | null {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-/** Pasangan teks/latar yang wajib minimal AA (4.5:1) di setiap tema. */
 export const PAIRS: [string, string, string][] = [
   ['teks di kertas', '--text', '--paper'],
   ['teks sekunder di kertas', '--text-soft', '--paper'],

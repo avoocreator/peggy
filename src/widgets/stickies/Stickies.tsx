@@ -23,7 +23,7 @@ function Note({ s, clip }: { s: StickyT; clip: string }) {
     bringFront(s.id);
     const sx = e.clientX, sy = e.clientY;
     let moved = false, lx = e.clientX, lt = performance.now(), vx = 0, tilt = 0, raf = 0;
-    let tx = 0, ty = 0, cx = 0, cy = 0;   // target dan posisi tampil (mengejar target, jadi terasa berbobot)
+    let tx = 0, ty = 0, cx = 0, cy = 0;
     const base = s.rotation;
     node.setPointerCapture(e.pointerId);
     const frame = () => {
@@ -47,9 +47,8 @@ function Note({ s, clip }: { s: StickyT; clip: string }) {
       node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up);
       cancelAnimationFrame(raf);
       if (!moved) { setEditing(true); return; }
-      // commit dari posisi yang sedang tampil supaya tidak ada lompatan
       const px = (s.x / 100) * STAGE.w + cx, py = (s.y / 100) * STAGE.h + cy;
-      node.classList.remove('lifting');     // scale + rotasi kembali dengan spring (bouncy)
+      node.classList.remove('lifting');
       node.style.setProperty('--tx', '0px'); node.style.setProperty('--ty', '0px'); node.style.setProperty('--rot', `${base}deg`);
       updateSticky(s.id, { x: (px / STAGE.w) * 100, y: (py / STAGE.h) * 100 });
       sfx('paper-stick'); sfx('drop', { gain: .7 });

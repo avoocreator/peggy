@@ -103,7 +103,7 @@ function distSq(a: RGB, b: RGB): number {
   return dr * dr + dg * dg + db * db;
 }
 
-/** Ekstrak 5-6 warna dominan dari foto menggunakan k-means ringan di canvas 64x64 (tanpa library eksternal). */
+// Ekstrak Warna
 export async function extractPaletteFromImage(src: File | string, count = 6): Promise<string[]> {
   const c = document.createElement('canvas');
   const size = 64;
@@ -135,7 +135,6 @@ export async function extractPaletteFromImage(src: File | string, count = 6): Pr
   if (!pixels.length) return ['#E8A317', '#FFF4DC', '#D2452B', '#2B2118', '#B9D8B0', '#A9D3EE'];
 
   const k = Math.min(count, pixels.length);
-  // Inisialisasi pusat secara deterministik (farthest-point sampling agar warna beragam)
   const centers: RGB[] = [pixels[Math.floor(pixels.length / 2)]];
   while (centers.length < k) {
     let bestIdx = 0, bestD = -1;
@@ -150,7 +149,6 @@ export async function extractPaletteFromImage(src: File | string, count = 6): Pr
     const pBest = pixels[bestIdx]; centers.push([pBest[0], pBest[1], pBest[2]]);
   }
 
-  // 10 iterasi k-means
   const sums: [number, number, number, number][] = Array.from({ length: k }, () => [0, 0, 0, 0]);
   for (let iter = 0; iter < 10; iter++) {
     for (let j = 0; j < k; j++) sums[j] = [0, 0, 0, 0];
@@ -169,7 +167,6 @@ export async function extractPaletteFromImage(src: File | string, count = 6): Pr
     }
   }
 
-  // Urutkan berdasarkan bobot + kejenuhan supaya warna penting muncul di awal
   const ranked = centers
     .map((rgb, i) => ({ hex: rgbToHex(rgb), count: sums[i][3], sat: rgbToHsl(rgb)[1] }))
     .filter((x) => x.count > 0)
@@ -183,19 +180,17 @@ export async function extractPaletteFromImage(src: File | string, count = 6): Pr
   return unique.slice(0, count);
 }
 
-/** Bangun skema warna lengkap dari palet foto; menaikkan variant akan mengacak peran warna (ala Canva). */
+// Skema Warna
 export function schemeFromPalette(palette: string[], variant = 0): CustomColorScheme {
   const pal = palette.length >= 3 ? palette : ['#E8A317', '#FFF4DC', '#D2452B', '#2B2118'];
   const n = pal.length;
   const byLum = [...pal].sort((a, b) => luminance(a) - luminance(b));
   const bySat = [...pal].sort((a, b) => rgbToHsl(hexToRgb(b))[1] - rgbToHsl(hexToRgb(a))[1]);
 
-  // Kombinasi peran papan/aksen/kertas berdasarkan variant
   const boardRaw = pal[variant % n];
   const accentRaw = bySat[(variant + (bySat[0] === boardRaw ? 1 : 0)) % bySat.length];
   const darkBoard = luminance(boardRaw) < 0.25;
 
-  // Kertas selalu lembut dan mudah dibaca, sedikit terpengaruh rona foto
   const paperBase = variant % 3 === 2 && darkBoard
     ? mixHex(byLum[0], '#1A1C24', 0.55)
     : mixHex(byLum[byLum.length - 1], '#FFFDF7', 0.72);
@@ -218,7 +213,6 @@ export function schemeFromPalette(palette: string[], variant = 0): CustomColorSc
   };
 }
 
-/** Ambil skema kustom awal dari tema bawaan yang sedang aktif. */
 export function schemeFromTheme(t: Theme): CustomColorScheme {
   return {
     enabled: true,
@@ -235,7 +229,6 @@ export function schemeFromTheme(t: Theme): CustomColorScheme {
   };
 }
 
-/** Turunkan seluruh CSS custom properties Peg-Dock dari CustomColorScheme sambil menjaga keterbacaan kontras. */
 export function buildCustomVars(s: CustomColorScheme): Record<string, string> {
   const darkBoard = luminance(s.board) < 0.28;
   const darkPaper = luminance(s.paper) < 0.28;

@@ -1,4 +1,3 @@
-//! Ikon tray: tampilkan papan, catatan cepat, keluar.
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::AppHandle;
@@ -13,7 +12,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let mut b = TrayIconBuilder::new()
         .tooltip("Peg-Dock")
         .menu(&menu)
-        .show_menu_on_left_click(cfg!(target_os = "linux"))  // Linux tidak mengirim event klik tray
+        .show_menu_on_left_click(cfg!(target_os = "linux"))
         .on_menu_event(|app, ev| match ev.id.as_ref() {
             "show" => window::show_board(app),
             "capture" => window::show_capture(app.clone()),

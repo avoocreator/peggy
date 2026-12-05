@@ -1,5 +1,3 @@
-//! Penyimpanan JSON lokal: tulis atomik, backup berputar, pemulihan dari backup,
-//! cache terpisah, dan akses terbatas ke folder foto/audio.
 use serde::Serialize;
 use std::fs;
 use std::io::Write;
@@ -10,7 +8,6 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 pub struct DataDir(pub PathBuf);
-/// Setelah impor zip, simpanan dari UI lama tidak boleh menimpa data baru sebelum restart.
 pub static IMPORTED: AtomicBool = AtomicBool::new(false);
 
 const BACKUPS: usize = 5;
@@ -26,7 +23,6 @@ pub fn init(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Salin data dari nama aplikasi lama (Pelan-Pelan) sekali saja, bila folder baru masih kosong.
 fn migrate_old_data(new_dir: &Path) {
     if new_dir.join("state.json").exists() { return; }
     let Some(parent) = new_dir.parent() else { return };
@@ -54,7 +50,6 @@ pub struct Loaded {
     recovered: bool,
 }
 
-/// Baca state.json; bila rusak, pakai backup valid terbaru.
 pub fn load_from(dir: &Path) -> Loaded {
     let main = dir.join("state.json");
     if let Ok(s) = fs::read_to_string(&main) {
@@ -66,7 +61,6 @@ pub fn load_from(dir: &Path) -> Loaded {
     for i in 1..=BACKUPS {
         if let Ok(s) = fs::read_to_string(dir.join("backups").join(format!("state-{i}.json"))) {
             if valid_json(&s) {
-                // simpan kembali sebagai state.json supaya langkah berikutnya konsisten
                 let _ = fs::write(&main, &s);
                 return Loaded { json: Some(s), recovered: had_main };
             }
@@ -163,7 +157,6 @@ pub fn write_cache(dir: State<DataDir>, name: String, text: String) -> Result<()
     fs::write(dir.0.join("cache").join(format!("{n}.txt")), text).map_err(|e| e.to_string())
 }
 
-/// Baca byte dari folder foto atau audio saja (tanpa path bebas).
 #[tauri::command]
 pub fn read_app_file(dir: State<DataDir>, sub: String, name: String) -> Result<tauri::ipc::Response, String> {
     if sub != "photos" && sub != "audio" {
@@ -174,7 +167,6 @@ pub fn read_app_file(dir: State<DataDir>, sub: String, name: String) -> Result<t
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// Salin audio lokal pilihan pengguna ke folder data. Mengembalikan nama file.
 #[tauri::command]
 pub async fn import_audio(dir: State<'_, DataDir>, path: String) -> Result<String, String> {
     let src = PathBuf::from(&path);
@@ -188,7 +180,6 @@ pub async fn import_audio(dir: State<'_, DataDir>, path: String) -> Result<Strin
     Ok(name)
 }
 
-/// Tulis teks ekspor (mis. jurnal Markdown) ke folder exports dan kembalikan path-nya.
 #[tauri::command]
 pub fn export_text(app: AppHandle, dir: State<DataDir>, name: String, content: String) -> Result<String, String> {
     let n = safe_name(&name)?;

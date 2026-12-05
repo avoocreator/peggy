@@ -15,7 +15,6 @@ fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
 
 pub fn run() {
     tauri::Builder::default()
-        // Satu instance saja: instance kedua menampilkan papan yang sudah berjalan.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_board(app);
         }))
@@ -82,7 +81,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("gagal membangun Peg-Dock")
         .run(|_app, event| {
-            // Kembalikan taskbar Windows seperti semula saat keluar.
             if let tauri::RunEvent::Exit = event { desk::restore_taskbar(); }
         });
 }

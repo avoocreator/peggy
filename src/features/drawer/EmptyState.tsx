@@ -3,7 +3,6 @@ import { applyTemplate, updateSettings } from '../../store/actions';
 import { TEMPLATES } from '../../store/templates';
 import { sfx } from '../../audio/engine';
 
-/** Papan baru: kosong. Beri jalan masuk ke template atau laci widget. */
 export function EmptyState() {
   return (
     <div className="empty-board card" role="region" aria-label="papan kosong">

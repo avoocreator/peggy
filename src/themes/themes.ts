@@ -187,7 +187,6 @@ export function applyTheme(id: ThemeId, animate = true, custom?: CustomColorSche
   else run();
 }
 
-/** Tema yang aktif sekarang (memperhitungkan auto-dark berdasarkan jam). */
 export function effectiveTheme(s: Settings, hour: number): ThemeId {
   const a = s.autoDark;
   if (!a.on) return s.theme;

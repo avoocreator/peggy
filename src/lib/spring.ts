@@ -1,9 +1,3 @@
-/**
- * Spring physics -> CSS `linear()` easing.
- * Spring dihitung analitik (mass = 1) lalu disampel jadi kurva `linear()`,
- * sehingga transisi CSS biasa (transform/opacity) bergerak seperti pegas
- * sepenuhnya di compositor, tanpa library animasi.
- */
 export interface SpringOpts { stiffness: number; damping: number; precision?: number }
 
 export function springCurve({ stiffness: k, damping: c, precision = 0.002 }: SpringOpts): { easing: string; duration: number } {
@@ -16,7 +10,6 @@ export function springCurve({ stiffness: k, damping: c, precision = 0.002 }: Spr
     }
     return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
   };
-  // cari waktu settle
   let settle = 0.05;
   for (let t = 0; t < 5; t += 0.005) {
     if (Math.abs(1 - pos(t)) > precision) settle = t;
@@ -32,13 +25,12 @@ export function springCurve({ stiffness: k, damping: c, precision = 0.002 }: Spr
 }
 
 export const SPRINGS = {
-  snappy: { stiffness: 520, damping: 34 },   // tombol, hover
-  soft: { stiffness: 220, damping: 26 },     // panel, pop-up
-  bouncy: { stiffness: 380, damping: 15 },   // sticky jatuh, centang
-  floaty: { stiffness: 120, damping: 14 },   // goyang polaroid
+  snappy: { stiffness: 520, damping: 34 },
+  soft: { stiffness: 220, damping: 26 },
+  bouncy: { stiffness: 380, damping: 15 },
+  floaty: { stiffness: 120, damping: 14 },
 } as const;
 
-/** Pasang variabel CSS --spring-*, --spring-*-ms ke :root */
 export function installSprings(): void {
   const root = document.documentElement;
   (Object.keys(SPRINGS) as (keyof typeof SPRINGS)[]).forEach((name) => {

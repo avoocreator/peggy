@@ -1,5 +1,3 @@
-//! Ambil iCal dari Secret URL (tanpa CORS). Parsing dilakukan di frontend.
-//! URL tidak pernah ditulis ke log.
 use std::time::Duration;
 
 #[tauri::command]

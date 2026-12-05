@@ -15,7 +15,6 @@ export const Icon = {
   reset: <svg viewBox="0 0 24 24" style={{ fill: 'none' }}><path d="M5 12a7 7 0 1 0 2.2-5.1" strokeWidth="2.4" strokeLinecap="round" /><path d="M4.5 4.5v4h4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>,
 };
 
-/** Dekorasi klip/tape sesuai gaya terpilih. */
 export function ClipDeco({ style = 'tape' }: { style?: string }): ReactNode {
   switch (style) {
     case 'heart': return <svg className="clipx" width="30" height="28" viewBox="0 0 30 28"><path d="M15 25C4 17 3 10 8 6.5c3-2 6 0 7 3 1-3 4-5 7-3 5 3.500 4 10.500-7 18.500z" fill="#e8497a" stroke="var(--line)" strokeWidth="2.2" strokeLinejoin="round" /><path d="M9 9c1-1.500 3-1.500 4 0" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" opacity=".7" /></svg>;
@@ -26,7 +25,6 @@ export function ClipDeco({ style = 'tape' }: { style?: string }): ReactNode {
   }
 }
 
-/** Digit LCD 7-segmen dengan segmen mati samar seperti LCD asli. */
 const SEG: Record<string, string> = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg' };
 const SEG_PATH: Record<string, string> = {
   a: 'M5 2h14l-3 3H8z', b: 'M20 3l-1 15-3-3V6z', c: 'M20 22l-1 15-3 -3V25z', d: 'M5 38h14l-3-3H8z',

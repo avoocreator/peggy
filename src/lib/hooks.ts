@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store/store';
 
-/** Waktu sekarang, diperbarui berkala. Berhenti saat papan tidak terlihat. */
 export function useNow(ms = 1000): Date {
   const visible = useApp((s) => s.ui.visible);
   const [now, setNow] = useState(() => new Date());
@@ -14,7 +13,6 @@ export function useNow(ms = 1000): Date {
   return now;
 }
 
-/** Scale panggung saat ini (untuk menghitung delta drag di dalam transform). */
 export let stageScale = 1;
 export function setStageScale(s: number) { stageScale = s; }
 

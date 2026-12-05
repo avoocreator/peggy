@@ -55,7 +55,6 @@ export function App() {
       installDragDrop().then((u) => cleanups.push(u));
 
       setTaskbarHidden(data.settings.hideTaskbar);
-      // reaksi terhadap pengaturan & sinkronisasi dengan jendela dock
       let prev = getState().data.settings;
       let prevApps = getState().data.dock.apps;
       cleanups.push(subscribeData((d) => {
@@ -85,16 +84,14 @@ export function App() {
       }, 60_000);
       cleanups.push(() => window.clearInterval(minute));
 
-      // tengah malam: carry-over
       let mid = window.setTimeout(function tick() { runCarryOver(); mid = window.setTimeout(tick, msToMidnight() + 1000); }, msToMidnight() + 1000);
       cleanups.push(() => window.clearTimeout(mid));
 
-      // shortcut global
       const r = await registerShortcuts(data.settings.shortcuts);
       if (r.board) toast(T.shortcutFail(data.settings.shortcuts.board), undefined, 9000);
       if (r.capture) toast(T.shortcutFail(data.settings.shortcuts.capture), undefined, 9000);
 
-      // event dari Rust / jendela lain (termasuk jendela dock)
+      // Event
       cleanups.push(onEvent<boolean>('board:visible', (v) => setUi({ visible: v })));
       cleanups.push(onEvent<boolean>('board:front', (v) => { setUi({ front: v }); if (v) sfx('whoosh-open', { gain: .5 }); }));
       cleanups.push(onEvent('board:toggle', () => setUi({ front: !getState().ui.front })));
@@ -114,7 +111,6 @@ export function App() {
       document.addEventListener('visibilitychange', vis); cleanups.push(() => document.removeEventListener('visibilitychange', vis));
       const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && getState().ui.panel && getState().ui.panel !== 'journal') setUi({ panel: null }); };
       window.addEventListener('keydown', esc); cleanups.push(() => window.removeEventListener('keydown', esc));
-      // undo/redo susunan widget + pindah papan (tidak aktif saat mengetik)
       const keys = (e: KeyboardEvent) => {
         const el = e.target as HTMLElement | null;
         if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
@@ -128,7 +124,6 @@ export function App() {
     return () => { dead = true; cleanups.forEach((f) => f()); };
   }, []);
 
-  // jeda animasi saat tidak terlihat (atau papan di belakang pada mode hemat)
   const visible = useApp((s) => s.ui.visible);
   const front = useApp((s) => s.ui.front);
   const lowPower = useApp((s) => s.data.settings.lowPower);

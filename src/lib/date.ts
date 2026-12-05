@@ -1,4 +1,3 @@
-// Semua tanggal memakai zona waktu lokal. Kunci hari: "YYYY-MM-DD".
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -39,7 +38,6 @@ export function mmss(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 }
-/** ms sampai tengah malam lokal berikutnya */
 export function msToMidnight(now = new Date()): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
 }

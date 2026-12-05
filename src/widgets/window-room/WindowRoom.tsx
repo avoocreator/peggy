@@ -6,7 +6,6 @@ import { sfx } from '../../audio/engine';
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-// [jam, atas, bawah]
 const STOPS: [number, string, string][] = [
   [0, '#0b1230', '#1c2b5e'], [4.8, '#1d2a5c', '#6a5a9a'], [6, '#5b6fb5', '#f2a56b'], [7.5, '#6cb4ee', '#ffe0b0'],
   [11, '#4aa3e8', '#bfe6ff'], [15.5, '#5aa6e0', '#ffe3b8'], [17.3, '#f5964f', '#ffd27a'], [18.6, '#3e3170', '#e8695d'], [20, '#121838', '#2c3472'], [24, '#0b1230', '#1c2b5e'],
@@ -28,7 +27,6 @@ export function WindowRoom() {
   const night = h < 5.5 || h > 19.2;
   const overcast = w?.sky === 'rain' || w?.sky === 'storm' || w?.sky === 'fog';
   const clouds = w && (w.sky === 'cloudy' || overcast) ? 5 : 2;
-  // posisi matahari/bulan sepanjang busur
   const dayFrac = (h - 6) / 12; const nightFrac = ((h + 6) % 24) / 12 - 0.0;
   const sunX = 25 + Math.min(1, Math.max(0, dayFrac)) * 120, sunY = 160 - Math.sin(Math.min(1, Math.max(0, dayFrac)) * Math.PI) * 100;
   const nf = h >= 18 ? (h - 18) / 12 : (h + 6) / 12;

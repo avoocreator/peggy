@@ -29,7 +29,7 @@ const BASE_W = 48;
 const RADIUS = 135;
 const MAX_BOOST = 0.45;
 
-// ---------- Crisp SVG System Icons (bukan emoji) ----------
+// Ikon
 const WifiSvg = ({ on }: { on: boolean }) => (
   <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {on ? (
@@ -123,7 +123,6 @@ function DockTile({
   );
 }
 
-/** Floating dock permanen ala macOS bergaya pegboard yang menggantikan taskbar Windows. */
 export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const apps = useData((d) => d.dock.apps);
   const dockScale = useData((d) => d.settings.dockScale ?? 1);
@@ -133,10 +132,8 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const [status, setStatus] = useState<SysStatus>({ battery: null, volume: null, wifi: null });
   const [now, setNow] = useState(() => new Date());
 
-  // Urutan stabil aplikasi unpinned agar tidak pernah lompat posisi saat diklik
   const unpinnedOrderRef = useRef<string[]>([]);
 
-  // Pratinjau multi-window bergaya pegboard
   const [preview, setPreview] = useState<{
     itemKey: string;
     x: number;
@@ -144,7 +141,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     loading: boolean;
   } | null>(null);
 
-  // Menu klik kanan bergaya taskbar Windows + pegboard
   const [ctx, setCtx] = useState<{ itemKey: string; x: number } | null>(null);
 
   const hoverTimer = useRef(0);
@@ -205,7 +201,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     });
   }, [apps, icons]);
 
-  // Tutup context menu saat klik luar / Escape
   useEffect(() => {
     if (!ctx) return;
     const onDown = (e: PointerEvent) => {
@@ -251,7 +246,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     else if (!hiddenApps.includes(exeKey)) updateSettings({ hiddenApps: [...hiddenApps, exeKey] });
   };
 
-  // Kelompokkan semua jendela terbuka berdasarkan exe, sambil menjaga urutan slot tetap stabil!
   const { pinned, runningOnly, allByKey } = useMemo(() => {
     const hiddenSet = new Set(hiddenApps.map((h) => h.toLowerCase()));
     const grouped = new Map<string, OpenWindow[]>();
@@ -262,7 +256,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       if (list) list.push(w);
       else grouped.set(k, [w]);
     }
-    // Urutkan jendela di dalam 1 aplikasi berdasarkan ID (HWND) agar urutan kartu preview juga stabil
     grouped.forEach((list) => list.sort((a, b) => a.id - b.id));
 
     const pinnedExe = new Set<string>();
@@ -281,7 +274,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       };
     });
 
-    // Update urutan stabil untuk aplikasi unpinned (hanya tambah baru di belakang, hapus jika semua jendelanya tutup)
     const activeUnpinned = [...grouped.keys()].filter((k) => !pinnedExe.has(k));
     const activeSet = new Set(activeUnpinned);
     const nextOrder = unpinnedOrderRef.current.filter((k) => activeSet.has(k));
@@ -351,7 +343,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   };
 
   const openPreview = (it: Item, el: HTMLDivElement | null) => {
-    if (ctx) return; // jangan timpa menu klik kanan
+    if (ctx) return;
     window.clearTimeout(closeTimer.current);
     window.clearTimeout(hoverTimer.current);
     if (!it.windows.length) {
@@ -409,7 +401,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       setPreview(null);
       void setExpanded(false);
     } else if (it.windows.length > 1) {
-      // Jika sudah ada preview terbuka, aktifkan jendela berikutnya; kalau belum, buka preview semua jendela
       const activeIdx = it.windows.findIndex((w) => w.active);
       if (preview?.itemKey === it.key) {
         const nxt = it.windows[(activeIdx + 1) % it.windows.length];
@@ -476,7 +467,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       onPointerLeave={onLeave}
     >
       <div ref={trayRef} className="md-tray">
-        {/* Pratinjau jendela multi-window bergaya pegboard */}
+        {/* Pratinjau */}
         {preview && previewItem && previewItem.windows.length > 0 && !ctx && (
           <div
             className="md-preview-row"
@@ -536,7 +527,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
           </div>
         )}
 
-        {/* Menu klik kanan ala Taskbar Windows bergaya pegboard */}
+        {/* Menu */}
         {ctx && ctxItem && (
           <div className="md-ctx" style={{ left: ctx.x }} role="menu" aria-label={`opsi ${ctxItem.label}`}>
             <div className="md-ctx-head">
@@ -661,7 +652,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
 
         <i className="md-bolt" aria-hidden="true" />
 
-        {/* Tombol sistem Windows: Start, Search, & Papan Peg-Dock */}
         <div className="md-sys">
           <button className="md-sys-btn" onClick={() => { sfx('click'); openStartMenu(); }} aria-label="Start Windows" title="Start Menu">
             <svg viewBox="0 0 18 18" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -688,7 +678,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
 
         <i className="md-sep" aria-hidden="true" />
 
-        {/* Daftar aplikasi tersemat & berjalan (urutan stabil) */}
         <div className="md-row">
           {pinned.map((it) => (
             <DockTile key={it.key} it={it} setRef={bindRef(it.key)} onEnter={openPreview} onLeave={closePreviewSoon} onClickTile={handleTileClick} onContext={handleContext} />
@@ -707,7 +696,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
 
         <i className="md-sep" aria-hidden="true" />
 
-        {/* System tray SVG asli & jam ringkas ala taskbar Windows bergaya pegboard */}
+        {/* Tray */}
         <div className="md-tray-right">
           {status.wifi && (
             <span className="md-stat" title={status.wifi.connected ? `Wi-Fi: ${status.wifi.ssid}` : 'Wi-Fi terputus'}>

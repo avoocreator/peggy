@@ -20,9 +20,9 @@ export async function loadData(): Promise<LoadResult> {
     return { data: migrate(null), recovered: false };
   }
   try {
-    const s = localStorage.getItem(LS_KEY) ?? localStorage.getItem('pelan-pelan:state');  // kunci lama
+    const s = localStorage.getItem(LS_KEY) ?? localStorage.getItem('pelan-pelan:state');
     if (s) return { data: migrate(JSON.parse(s)), recovered: false };
-  } catch { /* abaikan */ }
+  } catch {}
   return { data: migrate(null), recovered: false };
 }
 
@@ -52,7 +52,6 @@ export function flushSave(): Promise<void> {
   return writeNow();
 }
 
-/** Mulai menyimpan otomatis (debounce 500 ms) setiap data berubah. */
 export function startAutosave(): () => void {
   const un = subscribeData(() => {
     window.clearTimeout(timer);
@@ -64,7 +63,6 @@ export function startAutosave(): () => void {
   return () => { un(); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('beforeunload', flushSave); };
 }
 
-// cache terpisah (kalender, cuaca) agar state.json tetap kecil
 export async function readCache(name: string): Promise<string | null> {
   try {
     if (isTauri) return await invoke<string | null>('read_cache', { name });

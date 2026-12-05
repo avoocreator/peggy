@@ -30,7 +30,6 @@ export function pauseTimer(): void {
 }
 export function toggleTimer(): void { getState().data.focus.timer.running ? pauseTimer() : startTimer(); }
 
-/** Hentikan sesi lebih awal. Sesi fokus yang sudah berjalan dicatat sebagai tidak selesai (tanpa koin). */
 export function resetTimer(): void {
   mutate((d) => {
     const f = d.focus; const t = f.timer;
@@ -78,7 +77,7 @@ async function notify(title: string, body: string): Promise<void> {
       if (!ok) ok = (await n.requestPermission()) === 'granted';
       if (ok) n.sendNotification({ title, body });
     } else if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body });
-  } catch { /* notifikasi opsional */ }
+  } catch {}
 }
 
 export function completeTimer(): void {
@@ -125,11 +124,10 @@ function syncAmbient(): void {
   const amb = settings.ambient;
   if (amb === 'off') { audio.stopAmbient(1.5); return; }
   if (timer.running && timer.mode === 'focus') audio.startAmbient(amb);
-  else if (!timer.running && timer.mode === 'focus' && timer.startedAt) { audio.duckAmbient(1.4); }  // jeda: mengecil pelan
-  else audio.stopAmbient(2.4);                                                                          // rehat atau idle: fade-out
+  else if (!timer.running && timer.mode === 'focus' && timer.startedAt) { audio.duckAmbient(1.4); }
+  else audio.stopAmbient(2.4);
 }
 
-/** Pengendali global: jadwal selesai (berbasis timestamp), ambient, dan pulih setelah sleep. */
 export function startFocusController(): () => void {
   let prevSig = '';
   const un = subscribeData((d) => {
@@ -142,9 +140,8 @@ export function startFocusController(): () => void {
   const wake = () => { check(); };
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('focus', wake);
-  const poll = window.setInterval(check, 5000); // jaring pengaman setelah sleep/wake
+  const poll = window.setInterval(check, 5000);
   schedule();
-  // setelah restart: bila timer sedang berjalan, lanjutkan ambient dan cek apakah sudah lewat
   check(); prevSig = ''; syncAmbient();
   return () => { un(); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); window.clearInterval(poll); window.clearTimeout(timeout); };
 }

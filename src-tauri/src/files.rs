@@ -1,4 +1,3 @@
-//! Pin file/folder: hanya path yang ada di daftar pin yang boleh dibuka.
 use std::collections::HashMap;
 use std::path::Path;
 use tauri::{AppHandle, State};

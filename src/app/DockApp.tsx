@@ -10,7 +10,6 @@ import { AppDock } from '../widgets/appdock/AppDock';
 import type { CustomColorScheme, DockApp as DockAppItem, ThemeId } from '../store/schema';
 import './app.css';
 
-/** Entry window khusus Peg-Dock Bar (jendela transparan always-on-top terpisah di tepi bawah layar). */
 export function DockApp() {
   const hydrated = useApp((s) => s.hydrated);
 

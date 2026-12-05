@@ -1,6 +1,6 @@
 import { invoke, isTauri, emit } from './tauri';
 
-export interface ShortcutResult { board: string | null; capture: string | null } // null = sukses, selain itu pesan error
+export interface ShortcutResult { board: string | null; capture: string | null }
 
 function act(which: 'board' | 'capture') {
   if (which === 'board') { if (isTauri) invoke('toggle_board'); else emit('board:toggle'); }
@@ -9,7 +9,6 @@ function act(which: 'board' | 'capture') {
 
 let browserHandler: ((e: KeyboardEvent) => void) | null = null;
 
-/** Daftarkan ulang shortcut global. Gagal (bentrok) mengembalikan pesan, tanpa melempar. */
 export async function registerShortcuts(s: { board: string; capture: string }): Promise<ShortcutResult> {
   const res: ShortcutResult = { board: null, capture: null };
   if (!isTauri) {
@@ -22,7 +21,7 @@ export async function registerShortcuts(s: { board: string; capture: string }): 
     return res;
   }
   const gs = await import('@tauri-apps/plugin-global-shortcut');
-  try { await gs.unregisterAll(); } catch { /* belum ada */ }
+  try { await gs.unregisterAll(); } catch {}
   for (const k of ['board', 'capture'] as const) {
     try {
       if (k === 'capture' && s.capture === s.board) throw new Error('sama dengan shortcut papan');
@@ -39,11 +38,10 @@ const KEYMAP = (code: string): string | null => {
   const m: Record<string, string> = { Space: 'Space', Enter: 'Enter', Backquote: 'Backquote', Minus: 'Minus', Equal: 'Equal', Comma: 'Comma', Period: 'Period', Slash: 'Slash', Semicolon: 'Semicolon', Quote: 'Quote', BracketLeft: 'BracketLeft', BracketRight: 'BracketRight', Backslash: 'Backslash', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' };
   return m[code] ?? null;
 };
-/** Susun string kombinasi ("Alt+Shift+D") dari event keyboard. Null bila belum valid. */
 export function comboFromEvent(e: KeyboardEvent): string | null {
   const key = KEYMAP(e.code); if (!key) return null;
   const mods: string[] = [];
   if (e.ctrlKey) mods.push('Ctrl'); if (e.altKey) mods.push('Alt'); if (e.shiftKey) mods.push('Shift'); if (e.metaKey) mods.push('Super');
-  if (!mods.length && !/^F\d/.test(key)) return null; // wajib ada modifier
+  if (!mods.length && !/^F\d/.test(key)) return null;
   return [...mods, key].join('+');
 }

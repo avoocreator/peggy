@@ -16,7 +16,6 @@ async function writeClip(t: string) {
 }
 const SAMPLE = ['https://github.com/anthropics', 'rapat besok jam 10.00', 'ide: dock yang bisa digantung', 'npm run tauri dev'];
 
-/** Riwayat hanya di memori (tidak pernah disimpan ke disk) dan hanya terisi selama widget ada di papan aktif. */
 export function ClipboardHistory({ inst }: { inst: WidgetInst }) {
   const [items, setItems] = useState<string[]>(isPreview(inst) ? SAMPLE : []);
   const [paused, setPaused] = useState(false);

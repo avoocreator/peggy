@@ -1,4 +1,3 @@
-// Semua teks UI ada di sini supaya siap diterjemahkan.
 export const T = {
   appName: 'Peg-Dock',
   tagline: 'tempel apa saja',

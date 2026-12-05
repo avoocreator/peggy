@@ -1,5 +1,3 @@
-//! Peg-Dock: daftar semua jendela terbuka (multi-window), ikon aplikasi, pratinjau jendela (thumbnail),
-//! tombol Start/Search (Win / Win+S), kontrol jendela (aktivasi/tutup/end task), status sistem, dan sembunyikan taskbar Windows.
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -52,7 +50,6 @@ pub fn set_taskbar_hidden(hidden: bool) { imp::taskbar_hidden(hidden) }
 pub fn restore_taskbar() { imp::restore_taskbar() }
 pub fn enforce_taskbar_hidden() { imp::enforce_taskbar_hidden() }
 
-/// Buka aplikasi tersemat di dock.
 #[tauri::command]
 pub fn launch_app(app: AppHandle, dir: State<DataDir>, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -62,7 +59,6 @@ pub fn launch_app(app: AppHandle, dir: State<DataDir>, path: String) -> Result<(
     app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
 }
 
-/// Buka instance/jendela baru dari aplikasi yang sedang berjalan atau tersemat di dock (menu klik kanan).
 #[tauri::command]
 pub fn launch_exe(app: AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -131,6 +127,7 @@ mod imp {
         if ok { Some(String::from_utf16_lossy(&buf[..len as usize])) } else { None }
     }
 
+    // Jendela
     unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let out = &mut *(lparam.0 as *mut Vec<HWND>);
         if !IsWindowVisible(hwnd).as_bool() { return TRUE; }
@@ -138,17 +135,14 @@ mod imp {
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
 
-        // 1) Jendela click-through (WS_EX_TRANSPARENT) atau non-activating HUD/notch (WS_EX_NOACTIVATE) bukan app taskbar
         if ex & (WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT.0) != 0 {
             return TRUE;
         }
-        // 2) Overlay transparan always-on-top tanpa frame jendela standar (mis. Gravi / Dynamic Island)
         let is_layered_topmost = (ex & WS_EX_TOPMOST.0 != 0) && (ex & WS_EX_LAYERED.0 != 0);
         let has_window_frame = style & (WS_THICKFRAME.0 | WS_CAPTION.0) != 0;
         if is_layered_topmost && !has_window_frame {
             return TRUE;
         }
-        // 3) Tool window standar tanpa WS_EX_APPWINDOW
         let has_appwindow = ex & WS_EX_APPWINDOW.0 != 0;
         if !has_appwindow {
             if ex & WS_EX_TOOLWINDOW.0 != 0 {
@@ -197,7 +191,6 @@ mod imp {
         THUMB_CACHE.lock().ok().and_then(|g| g.as_ref().map(|m| m.contains_key(&id))).unwrap_or(false)
     }
 
-    /// Kembalikan SEMUA jendela aplikasi terbuka (termasuk banyak jendela dari app yang sama, mis. 2 jendela Firefox).
     pub fn list_windows() -> Vec<OpenWindow> {
         let mut hs: Vec<HWND> = Vec::new();
         let fg = unsafe { GetForegroundWindow() };
@@ -209,9 +202,6 @@ mod imp {
             }
         }
 
-        // Warm-up THUMB_CACHE secara proaktif:
-        // 1) Segera tangkap foreground window setiap pindah fokus atau tiap 2000ms
-        // 2) Jika foreground sudah segar, tangkap 1 jendela visible lain yang belum punya cache
         if !SNAP_BUSY.load(Ordering::SeqCst) {
             let fg_id = fg.0 as isize;
             let t = now_ms();
@@ -290,7 +280,7 @@ mod imp {
         true
     }
 
-    /// Tangkap pratinjau jendela (thumbnail) dengan beberapa fallback + cache untuk jendela yang diminimalkan.
+    // Pratinjau
     pub fn window_preview(id: isize) -> Option<String> {
         let h = hwnd_of(id);
         unsafe {
@@ -325,7 +315,7 @@ mod imp {
             let mut bmi = BITMAPINFO::default();
             bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
             bmi.bmiHeader.biWidth = w;
-            bmi.bmiHeader.biHeight = -hh; // top-down
+            bmi.bmiHeader.biHeight = -hh;
             bmi.bmiHeader.biPlanes = 1;
             bmi.bmiHeader.biBitCount = 32;
             bmi.bmiHeader.biCompression = BI_RGB.0;
@@ -333,28 +323,24 @@ mod imp {
 
             let mut captured = false;
 
-            // Strategi 1: PrintWindow(PW_RENDERFULLCONTENT = 2)
             if PrintWindow(h.0, mem_dc.0, 2) != 0 {
                 let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                 if lines != 0 && !is_all_black(&px) { captured = true; }
             }
 
-            // Strategi 1b: PrintWindow(PW_CLIENTONLY | PW_RENDERFULLCONTENT = 3) — ampuh untuk Electron/Discord/Chromium
             if !captured && PrintWindow(h.0, mem_dc.0, 3) != 0 {
                 let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                 if lines != 0 && !is_all_black(&px) { captured = true; }
             }
 
-            // Strategi 2: PrintWindow(0)
             if !captured && PrintWindow(h.0, mem_dc.0, 0) != 0 {
                 let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                 if lines != 0 && !is_all_black(&px) { captured = true; }
             }
 
-            // Strategi 3: BitBlt dari Window DC
             if !captured {
                 let win_dc = GetWindowDC(h);
                 if !win_dc.is_invalid() {
@@ -367,7 +353,6 @@ mod imp {
                 }
             }
 
-            // Strategi 4: BitBlt dari layar hanya jika jendela ini sedang di foreground (tidak tertimpa jendela lain)
             if !captured && GetForegroundWindow() == h && BitBlt(mem_dc, 0, 0, w, hh, screen_dc, rect.left, rect.top, SRCCOPY).is_ok() {
                 let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
@@ -402,7 +387,7 @@ mod imp {
         }
     }
 
-    /// Buka Start Menu Windows lewat simulasi tombol Win (bekerja penuh meski Shell_TrayWnd disembunyikan).
+    // Sistem
     pub fn open_start_menu() {
         std::thread::spawn(|| unsafe {
             keybd_event(VK_LWIN, 0, 0, 0);
@@ -411,7 +396,6 @@ mod imp {
         });
     }
 
-    /// Buka Windows Search lewat simulasi Win + S (cepat & konsisten di Windows 10/11).
     pub fn open_search() {
         std::thread::spawn(|| unsafe {
             keybd_event(VK_LWIN, 0, 0, 0);

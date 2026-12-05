@@ -32,12 +32,12 @@ export async function refreshWeather(): Promise<void> {
     const j = await r.json();
     cur = { sky: codeToSky(j.current.weather_code), temp: Math.round(j.current.temperature_2m), at: Date.now(), isDay: !!j.current.is_day };
     writeCache('weather', JSON.stringify(cur));
-  } catch { /* offline: pakai cache */ }
+  } catch {}
   subs.forEach((f) => f());
 }
 
 export function startWeather(): () => void {
-  readCache('weather').then((t) => { if (t) { try { cur = JSON.parse(t); subs.forEach((f) => f()); } catch { /* abaikan */ } } refreshWeather(); });
+  readCache('weather').then((t) => { if (t) { try { cur = JSON.parse(t); subs.forEach((f) => f()); } catch {} } refreshWeather(); });
   const id = window.setInterval(refreshWeather, 30 * 60_000);
   return () => window.clearInterval(id);
 }

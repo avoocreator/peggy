@@ -4,7 +4,6 @@ import { addPin, setPolaroid, toast } from '../store/actions';
 import { setUi, getState } from '../store/store';
 import { STAGE } from '../store/schema';
 
-/** Geometri panggung (diisi Board) untuk konversi koordinat layar -> panggung. */
 export const stageBox = { left: 0, top: 0, scale: 1 };
 export const clientToStage = (cx: number, cy: number) => ({ x: (cx - stageBox.left) / stageBox.scale, y: (cy - stageBox.top) / stageBox.scale });
 export const stageToPct = (x: number, y: number) => ({ x: (x / STAGE.w) * 100, y: (y / STAGE.h) * 100 });
@@ -22,7 +21,7 @@ export async function pickPath(directory: boolean, images = false): Promise<stri
   return typeof r === 'string' ? r : null;
 }
 
-// ---------- foto ----------
+// Foto
 async function resizeToDataUrl(file: File, max = 800): Promise<string> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
@@ -31,7 +30,6 @@ async function resizeToDataUrl(file: File, max = 800): Promise<string> {
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.82);
 }
-/** Impor foto: Rust menyalin dan mengecilkan; di browser disimpan sebagai data URL. */
 export async function importPhoto(src: string | File): Promise<string | null> {
   try {
     if (typeof src === 'string') return await invoke<string>('import_photo', { path: src });
@@ -58,7 +56,7 @@ export function usePhotoUrl(file: string | null): string | null {
   return u;
 }
 
-// ---------- drag & drop file dari Explorer ----------
+// Drag Drop
 async function handleDrop(items: { path: string; file?: File }[], cx: number, cy: number) {
   const el = document.elementFromPoint(cx, cy) as HTMLElement | null;
   const slotEl = el?.closest('[data-slot]') as HTMLElement | null;
@@ -73,7 +71,7 @@ async function handleDrop(items: { path: string; file?: File }[], cx: number, cy
     }
     let kind: 'file' | 'folder' = 'file';
     if (isTauri) {
-      try { const k = await invoke<string>('path_kind', { path: it.path }); if (k === 'missing') continue; kind = k === 'folder' ? 'folder' : 'file'; } catch { /* anggap file */ }
+      try { const k = await invoke<string>('path_kind', { path: it.path }); if (k === 'missing') continue; kind = k === 'folder' ? 'folder' : 'file'; } catch {}
     }
     const p = stageToPct(st.x - 56 + n * 18, st.y - 40 + n * 18);
     addPin(it.path, kind, p);

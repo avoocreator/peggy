@@ -52,7 +52,6 @@ export function Doodle({ inst }: { inst: WidgetInst }) {
     const [x, y] = pos(e); const n = s.p.length;
     if (Math.abs(x - s.p[n - 2]) + Math.abs(y - s.p[n - 1]) < 2) return;
     s.p.push(x, y);
-    // gambar hanya segmen terakhir agar ringan
     const ctx = cv.current!.getContext('2d')!;
     ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.globalCompositeOperation = s.c === 'erase' ? 'destination-out' : 'source-over';

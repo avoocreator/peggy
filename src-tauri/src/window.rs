@@ -1,5 +1,3 @@
-//! Jendela papan (bertahan saat Win+D di atas wallpaper), jendela Dock overlay (always-on-top + click-through tanpa resize + hot-edge fullscreen),
-//! dan jendela Quick Capture.
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
@@ -15,24 +13,18 @@ const CAPTURE: &str = "capture";
 const DOCK_COMPACT_H: i32 = 104;
 const DOCK_WINDOW_H: i32 = 310;
 
-/// true = papan sengaja dibawa ke depan (hotkey/tray); keeper tidak boleh menurunkannya.
 static FRONT: AtomicBool = AtomicBool::new(false);
 static HIDDEN: AtomicBool = AtomicBool::new(false);
-/// true = dock sedang membuka pratinjau jendela atau menu klik kanan (area atas bar menerima klik).
 static DOCK_EXPANDED: AtomicBool = AtomicBool::new(false);
-/// true = dock sedang tampil.
 static DOCK_SHOWN: AtomicBool = AtomicBool::new(true);
-/// true = jendela dock sedang click-through (kursor di area transparan di atas bar).
 static DOCK_CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
 
-// Geometri monitor aktif dalam piksel fisik
 static MON_X: AtomicI32 = AtomicI32::new(0);
 static MON_Y: AtomicI32 = AtomicI32::new(0);
 static MON_W: AtomicU32 = AtomicU32::new(1600);
 static MON_H: AtomicU32 = AtomicU32::new(900);
-static MON_SCALE: AtomicU32 = AtomicU32::new(100); // scale_factor * 100
+static MON_SCALE: AtomicU32 = AtomicU32::new(100);
 
-/// Tinggi jendela dock selalu tetap (DOCK_WINDOW_H) agar tidak pernah resize/kedip saat hover preview.
 fn dock_bounds() -> (i32, i32, u32, u32) {
     let mx = MON_X.load(Ordering::SeqCst);
     let my = MON_Y.load(Ordering::SeqCst);
@@ -84,7 +76,6 @@ mod win32 {
     use windows::Win32::Foundation::*;
     use windows::Win32::UI::WindowsAndMessaging::*;
 
-    /// Sematkan owner jendela papan ke Progman agar Windows tidak ikut meminimalkan saat Win+D.
     pub fn attach_to_desktop_owner() {
         unsafe {
             let Ok(main_hwnd) = FindWindowW(PCWSTR::null(), w!("Peg-Dock")) else { return };
@@ -138,7 +129,6 @@ mod win32 {
 
     static LAST_DOCK_BOUNDS: std::sync::Mutex<Option<(i32, i32, u32, u32)>> = std::sync::Mutex::new(None);
 
-    /// Ubah posisi dan ukuran Dock dalam satu panggilan SetWindowPos atomik (hanya saat inisialisasi / ganti monitor).
     pub fn set_dock_bounds(x: i32, y: i32, w: u32, h: u32) {
         if let Ok(mut g) = LAST_DOCK_BOUNDS.lock() {
             if *g == Some((x, y, w, h)) { return; }
@@ -181,7 +171,6 @@ mod win32 {
         }
     }
 
-    /// True jika ada jendela aplikasi lain (bukan Peg-Dock / Desktop) yang menutupi tepi bawah monitor (maximized/fullscreen).
     pub fn foreground_covers_bottom(mx: i32, my: i32, mw: i32, mh: i32) -> bool {
         unsafe {
             let fg = GetForegroundWindow();
@@ -259,7 +248,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         win32::attach_to_desktop_owner();
         win32::raise_dock_topmost();
 
-        // Keeper papan (tahan Win+D) + penjaga taskbar Windows tetap tersembunyi tanpa spam redraw
+        // Watcher
         let h_board = app.clone();
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_millis(450));
@@ -275,7 +264,6 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             }
         });
 
-        // Watcher Dock: kelola click-through (tanpa resize -> nol kedip) + hot-edge reveal saat app fullscreen
         let h_dock = app.clone();
         std::thread::spawn(move || {
             let mut last_hover = Instant::now();
@@ -294,7 +282,6 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
                 let cursor = win32::cursor_pos();
 
-                // Atur click-through area transparan di atas dock tanpa mengubah ukuran HWND
                 if let Some((cx, cy)) = cursor {
                     let in_bar_strip = cx >= dx - 12 && cx <= dx + dw as i32 + 12 && cy >= mon_bottom - compact_h && cy <= mon_bottom;
                     let want_passthrough = !expanded && !in_bar_strip;
@@ -376,7 +363,7 @@ pub fn toggle_board(app: AppHandle) {
     }
 }
 
-/// Hanya mengatur mode interaksi area atas dock (click-through vs aktif) tanpa mengubah ukuran jendela -> nol kedip!
+// Perintah
 #[tauri::command]
 pub fn dock_set_expanded(app: AppHandle, expanded: bool) {
     DOCK_EXPANDED.store(expanded, Ordering::SeqCst);

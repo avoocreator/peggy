@@ -5,7 +5,6 @@ import { applyTheme } from '../themes/themes';
 import { installSprings } from '../lib/spring';
 import type { ThemeId } from '../store/schema';
 
-/** Entry window overlay Quick Capture (jendela kecil terpisah, transparan). */
 export function QuickCaptureApp() {
   useEffect(() => {
     document.documentElement.classList.add('capture');

@@ -2,7 +2,6 @@ import { AppData, LedgerEntry } from './schema';
 import { dateKey } from '../lib/date';
 import { nid } from '../lib/ids';
 
-/** Aturan Koin Fokus. Tidak ada hukuman: koin tidak pernah berkurang karena melewatkan hari. */
 export const COIN_RULES = {
   pomodoro: { amount: 10, dailyCap: 4 },
   todo: { amount: 2, dailyCap: 5, minChars: 3, minMs: 30_000 },
@@ -16,16 +15,14 @@ export function countToday(d: AppData, source: LedgerEntry['source'], day = date
   return d.economy.ledger.filter((e) => e.source === source && e.date === day && e.amount > 0).length;
 }
 
-/** Hasil: data baru + entri (null bila tidak memenuhi aturan). */
 export function award(d: AppData, source: 'pomodoro' | 'todo' | 'journal' | 'habit', ref: string, day = dateKey()): { data: AppData; entry: LedgerEntry | null } {
   const rule = COIN_RULES[source];
-  if (d.economy.ledger.some((e) => e.ref === ref && e.source === source)) return { data: d, entry: null }; // satu kali per ref
+  if (d.economy.ledger.some((e) => e.ref === ref && e.source === source)) return { data: d, entry: null };
   if (countToday(d, source, day) >= rule.dailyCap) return { data: d, entry: null };
   const entry: LedgerEntry = { id: nid('c'), date: day, source, amount: rule.amount, ref };
   return { data: { ...d, economy: { ...d.economy, ledger: [...d.economy.ledger, entry] } }, entry };
 }
 
-/** Tarik kembali koin (mis. centang dibatalkan). */
 export function revoke(d: AppData, ref: string): AppData {
   if (!d.economy.ledger.some((e) => e.ref === ref && e.amount > 0)) return d;
   return { ...d, economy: { ...d.economy, ledger: d.economy.ledger.filter((e) => !(e.ref === ref && e.amount > 0)) } };

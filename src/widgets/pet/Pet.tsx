@@ -18,7 +18,6 @@ const sheetCache = new Map<string, string>();
 function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
-/** Gabungkan aksesori ke spritesheet (per frame, mengikuti goyang kepala) sehingga selalu sinkron. */
 export function useSheet(id: PetId, eq: { head: string | null; eyes: string | null; neck: string | null }): string | undefined {
   const key = `${id}|${eq.neck}|${eq.eyes}|${eq.head}`;
   const [url, setUrl] = useState<string | undefined>(() => (eq.head || eq.eyes || eq.neck ? sheetCache.get(key) : SHEET_URLS[id]));
@@ -82,7 +81,6 @@ export function Pet() {
   const xRef = useRef(x); xRef.current = x;
   const prevCoins = useRef(coins);
 
-  // reaksi dari luar (selesai tugas, sesi fokus, jurnal)
   useEffect(() => {
     if (!react.kind) return;
     setOverride(react.kind); setLastAct(Date.now());
@@ -90,7 +88,6 @@ export function Pet() {
     return () => window.clearTimeout(t);
   }, [react.at]); // eslint-disable-line
 
-  // koin terbang ke penghitung
   useEffect(() => {
     if (coins > prevCoins.current) {
       const k = Date.now();
@@ -112,7 +109,6 @@ export function Pet() {
   else if (night || idleLong) anim = 'sleep';
   else if (walk) anim = 'walk';
 
-  // berkeliling di rak saat santai
   useEffect(() => {
     if (!visible || anim !== 'idle') return;
     const t = window.setTimeout(() => {

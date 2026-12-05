@@ -149,7 +149,6 @@ export function Board() {
         {empty && !panel && <EmptyState />}
         <Controls />
       </div>
-      {/* Di desktop Tauri, dock berjalan sebagai jendela overlay always-on-top terpisah (?w=dock). */}
       {!isTauri && <AppDock />}
       {drop && <div className="dropzone"><span>{T.pinDrop}</span></div>}
     </>

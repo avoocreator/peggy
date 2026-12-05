@@ -1,4 +1,3 @@
-// Peta nama -> URL aset (diselesaikan Vite saat build).
 const sfx = import.meta.glob('./sfx/*.ogg', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 const ambient = import.meta.glob('./ambient/*.ogg', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 const sheets = import.meta.glob('./sprites/*/sheet.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;

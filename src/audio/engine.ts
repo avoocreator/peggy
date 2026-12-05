@@ -2,11 +2,6 @@ import { SFX_URLS, AMBIENT_URLS } from '../assets/manifest';
 import { invoke, isTauri } from '../lib/tauri';
 import { clamp } from '../lib/ids';
 
-/**
- * Mesin audio (Web Audio API): dua bus terpisah, SFX dan Ambient, dengan
- * master mute. Buffer SFX di-preload sekali; ambient memakai loop mulus
- * dengan fade-in/out.
- */
 type Amb = { name: string; src: AudioBufferSourceNode; gain: GainNode };
 
 class Engine {
@@ -41,7 +36,6 @@ class Engine {
     return this.ctx;
   }
 
-  /** Panggil dari gesture pengguna pertama. */
   unlock(): void { this.ensure(); }
 
   private async decode(url: string): Promise<AudioBuffer | null> {
@@ -83,7 +77,6 @@ class Engine {
     this.lastPlay.set(name, now);
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    // variasi halus agar tidak terdengar "mesin"
     src.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() - 0.5) * 0.07);
     const g = ctx.createGain();
     g.gain.value = o.gain ?? 1;
@@ -112,7 +105,7 @@ class Engine {
     return buf;
   }
 
-  /** Mulai ambient dengan fade-in. Mengganti ambient sebelumnya dengan crossfade. */
+  // Ambient
   async startAmbient(name: string, fade = 1.8): Promise<void> {
     this.want = name;
     if (!this.ctx) return;
@@ -142,12 +135,10 @@ class Engine {
   private stopCurrent(fade: number): void {
     const a = this.cur; if (!a) return;
     this.fadeTo(a, 0, fade);
-    window.setTimeout(() => { try { a.src.stop(); } catch { /* sudah berhenti */ } a.src.disconnect(); a.gain.disconnect(); }, fade * 1000 + 100);
+    window.setTimeout(() => { try { a.src.stop(); } catch {} a.src.disconnect(); a.gain.disconnect(); }, fade * 1000 + 100);
     if (this.cur === a) this.cur = null;
   }
-  /** Fade-out dan berhenti. */
   stopAmbient(fade = 2.2): void { this.want = null; this.stopCurrent(fade); }
-  /** Kecilkan pelan-pelan (jeda) tanpa menghentikan sumber. */
   duckAmbient(fade = 1.2): void { if (this.cur) this.fadeTo(this.cur, 0.0, fade); }
   resumeAmbient(fade = 1.2): void { if (this.cur) this.fadeTo(this.cur, 1, fade); }
   get ambientName(): string | null { return this.cur?.name ?? null; }
@@ -156,10 +147,8 @@ class Engine {
 export const audio = new Engine();
 export const localObjectUrls = new Map<string, string>();
 
-// Pintasan bernama untuk aksi UI
 export const sfx = (name: string, o?: Parameters<Engine['play']>[1]) => audio.play(name, o);
 
-/** Pasang pembuka audio pada gesture pertama. */
 export function installAudioUnlock(): void {
   const h = () => { audio.unlock(); };
   window.addEventListener('pointerdown', h, { once: true, capture: true });

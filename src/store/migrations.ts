@@ -3,7 +3,6 @@ import { AppData, SCHEMA_VERSION, defaultData, DEFAULT_LAYOUT, STAGE, WidgetInst
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
-/** Gabung dalam-dalam: nilai tersimpan menimpa default, field baru tetap terisi. */
 export function deepMerge<T>(base: T, over: unknown): T {
   if (!isObj(base) || !isObj(over)) return (over === undefined || over === null ? base : (over as T));
   const out: Record<string, unknown> = { ...base };
@@ -15,11 +14,10 @@ export function deepMerge<T>(base: T, over: unknown): T {
   return out as T;
 }
 
+// Migrasi
 type Mig = (d: Record<string, unknown>) => Record<string, unknown>;
-// Daftar migrasi: index i mengubah versi i -> i+1
 const LEGACY: Record<string, WidgetType> = { shelf: 'shelf', polaroids: 'polaroids', datePill: 'date', clockPill: 'clock', todo: 'todo', calendar: 'calendar', radio: 'radio', windowRoom: 'windowRoom', brand: 'brand', progress: 'progress', journalBook: 'journal' };
 const MIGRATIONS: Mig[] = [
-  // v1 -> v2: tata letak tetap menjadi daftar widget. Pengguna baru mulai dengan papan kosong.
   (d) => {
     const settings = (isObj(d.settings) ? d.settings : {}) as Record<string, unknown>;
     if (settings.onboarded !== true) return d;
@@ -31,7 +29,6 @@ const MIGRATIONS: Mig[] = [
     widgets.push({ id: 'w_pet', type: 'pet', x: 0, y: 0, s: 1, z: 99 });
     return { ...d, widgets };
   },
-  // v2 -> v3: banyak papan + data per-widget
   (d) => {
     const widgets = Array.isArray(d.widgets) ? d.widgets : [];
     return { ...d, boards: [{ id: 'main', name: 'Papan 1', widgets }], board: 'main', wdata: {} };
@@ -52,9 +49,7 @@ export function migrate(raw: unknown): AppData {
   }
   d.schemaVersion = SCHEMA_VERSION;
   const merged = deepMerge(def, d);
-  // fix: slot polaroid selalu 4
   if (!Array.isArray(merged.polaroids) || merged.polaroids.length < 4) merged.polaroids = def.polaroids;
-  // bersihkan widget lama yang sudah dipindah jadi permanen (mis. appdock)
   merged.widgets = cleanWidgets(merged.widgets);
   merged.boards = merged.boards.map((b) => ({ ...b, widgets: cleanWidgets(b.widgets ?? []) }));
   return merged;

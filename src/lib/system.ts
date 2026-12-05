@@ -43,14 +43,13 @@ export async function importAudioFile(): Promise<string | null> {
 }
 export async function relaunchApp(): Promise<void> { if (isTauri) await invoke('restart_app'); else location.reload(); }
 
-// ---------- Peg-Dock: jendela terbuka, pratinjau, status sistem, taskbar ----------
+// Sistem
 export interface OpenWindow { id: number; title: string; exe: string; name: string; icon: string | null; active: boolean }
 export interface SysStatus {
   battery: { percent: number; charging: boolean } | null;
   volume: { level: number; muted: boolean } | null;
   wifi: { connected: boolean; ssid: string } | null;
 }
-/** Data tiruan untuk pratinjau di browser (tanpa Tauri). */
 const MOCK_WINDOWS: OpenWindow[] = [
   { id: 1, title: 'Firefox — Peg-Dock', exe: 'firefox.exe', name: 'Firefox', icon: null, active: true },
   { id: 2, title: 'Visual Studio Code', exe: 'Code.exe', name: 'VS Code', icon: null, active: false },
@@ -76,7 +75,7 @@ export const getStatus = async (): Promise<SysStatus> => (isTauri
 export const setVolume = (level: number, muted: boolean) => { mockVol = { level, muted }; return isTauri ? invoke('set_volume', { level, muted }).catch(() => {}) : Promise.resolve(); };
 export const setTaskbarHidden = (hidden: boolean) => (isTauri ? invoke('set_taskbar_hidden', { hidden }).catch(() => {}) : Promise.resolve());
 
-// ---------- Tahap 2: media, monitor sistem, clipboard, tombol cepat ----------
+// Media
 export interface MediaInfo { title: string; artist: string; app: string; playing: boolean }
 export const getMedia = async (): Promise<MediaInfo | null> => (isTauri ? invoke<MediaInfo | null>('media_info').catch(() => null) : { title: 'Lagu contoh', artist: 'Penyanyi', app: 'Spotify', playing: true });
 export const mediaCmd = (cmd: 'play_pause' | 'next' | 'prev') => (isTauri ? invoke('media_cmd', { cmd }).catch(() => {}) : Promise.resolve());

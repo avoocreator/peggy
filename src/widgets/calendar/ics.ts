@@ -1,15 +1,10 @@
-/**
- * Parser iCal (VEVENT) + ekspansi RRULE + zona waktu (Intl).
- * Mendukung: DTSTART/DTEND (UTC, TZID, DATE, floating), DURATION, RRULE
- * (DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, BYDAY dengan ordinal,
- * BYMONTHDAY, BYMONTH), EXDATE, RECURRENCE-ID, STATUS:CANCELLED.
- */
+// Parser
 export interface RawEvent {
   uid: string; title: string; allDay: boolean;
   start: Wall; end: Wall | null; durMs: number | null;
   rrule: Record<string, string> | null; exdates: number[]; overrideOf: number | null; cancelled: boolean;
 }
-export interface Wall { y: number; mo: number; d: number; h: number; mi: number; s: number; tz: string | null /* null = floating/lokal, 'UTC', atau IANA */ }
+export interface Wall { y: number; mo: number; d: number; h: number; mi: number; s: number; tz: string | null }
 export interface Instance { uid: string; title: string; allDay: boolean; start: number; end: number }
 
 function unfold(t: string): string[] {
@@ -22,7 +17,6 @@ function unescapeText(s: string): string { return s.replace(/\\n/gi, ' ').replac
 
 function parseLine(l: string): { name: string; params: Record<string, string>; value: string } | null {
   const i = l.indexOf(':'); if (i < 0) return null;
-  // titik dua di dalam parameter berkutip jarang terjadi; abaikan
   const head = l.slice(0, i), value = l.slice(i + 1);
   const [name, ...ps] = head.split(';');
   const params: Record<string, string> = {};
@@ -51,13 +45,12 @@ function offsetAt(epoch: number, tz: string): number {
   for (const x of f.formatToParts(new Date(epoch))) if (x.type !== 'literal') p[x.type] = +x.value;
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(epoch / 1000) * 1000;
 }
-/** Waktu dinding di zona tz -> epoch ms. null/floating = zona lokal perangkat. */
 export function wallToEpoch(w: Wall): number {
   if (w.tz === 'UTC') return Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s);
   if (!w.tz || !fmtFor(w.tz)) return new Date(w.y, w.mo - 1, w.d, w.h, w.mi, w.s).getTime();
   const guess = Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s);
   let e = guess - offsetAt(guess, w.tz);
-  e = guess - offsetAt(e, w.tz); // koreksi di sekitar DST
+  e = guess - offsetAt(e, w.tz);
   return e;
 }
 
@@ -75,7 +68,7 @@ export function parseIcs(text: string): RawEvent[] {
     if (!cur) continue;
     if (l.startsWith('BEGIN:')) { depth++; continue; }
     if (l.startsWith('END:')) { depth--; continue; }
-    if (depth > 1) continue; // VALARM dll
+    if (depth > 1) continue;
     const p = parseLine(l); if (!p) continue;
     switch (p.name) {
       case 'UID': cur.uid = p.value; break;
@@ -93,10 +86,10 @@ export function parseIcs(text: string): RawEvent[] {
 }
 
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const dim = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m: 1-12
+const dim = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const dow = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 
-/** Hari-hari (y,m,d) yang dihasilkan satu periode RRULE. */
+// Ekspansi
 function periodDays(freq: string, k: number, interval: number, st: Wall, r: Record<string, string>, wkst: number): [number, number, number][] {
   const byday = r.BYDAY ? r.BYDAY.split(',').map((s) => { const m = /^([+-]?\d+)?([A-Z]{2})$/.exec(s.trim())!; return { n: m?.[1] ? +m[1] : 0, d: DAYS.indexOf(m?.[2]) }; }) : null;
   const bymd = r.BYMONTHDAY ? r.BYMONTHDAY.split(',').map(Number) : null;
@@ -137,7 +130,6 @@ function periodDays(freq: string, k: number, interval: number, st: Wall, r: Reco
   return res;
 }
 
-/** Ekspansi semua event menjadi instansi pada rentang [from, to). */
 export function expand(events: RawEvent[], from: Date, to: Date): Instance[] {
   const out: Instance[] = [];
   const f = from.getTime(), t = to.getTime();
@@ -149,7 +141,6 @@ export function expand(events: RawEvent[], from: Date, to: Date): Instance[] {
     return e.durMs ?? 0;
   };
   const push = (e: RawEvent, w: Wall, dMs: number) => {
-    // all-day: simpan sebagai tengah malam lokal
     let s: number, en: number;
     if (e.allDay) { s = new Date(w.y, w.mo - 1, w.d).getTime(); const days = Math.max(1, Math.round(dMs / 86400000)); en = new Date(w.y, w.mo - 1, w.d + days).getTime(); }
     else { s = wallToEpoch(w); en = s + dMs; }
@@ -181,21 +172,17 @@ export function expand(events: RawEvent[], from: Date, to: Date): Instance[] {
         push(e, w, dMs);
       }
       if (beyond) break;
-      // hentikan bila periode berikutnya pasti melewati batas
       const probe = periodDays(r.FREQ, k + 1, interval, e.start, r, wkst)[0];
       const approx = probe ? (e.allDay ? Date.UTC(probe[0], probe[1] - 1, probe[2]) : wallToEpoch({ ...e.start, y: probe[0], mo: probe[1], d: probe[2] })) : null;
       if (approx != null && approx > t + 8 * 86400000) break;
       if (r.FREQ === 'YEARLY' && k > 200) break;
     }
   }
-  // override yang dipindah ke luar jadwal asli juga harus muncul
   for (const ov of overrides.values()) { if (!ov.cancelled) { const base = events.find((x) => x.uid === ov.uid && x.rrule); if (!base) push(ov, ov.start, dur(ov, 0)); } }
-  // dedupe + urut
   const seen = new Set<string>();
   return out.filter((i) => { const k = `${i.uid}|${i.start}`; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay));
 }
 
-/** Instansi yang menyentuh hari lokal tertentu. */
 export function onDay(list: Instance[], day: Date): Instance[] {
   const s = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
   const e = s + 86400000;

@@ -1,4 +1,3 @@
-//! Ekspor/impor seluruh data (state.json + foto + audio) sebagai satu zip.
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::Path;
@@ -47,16 +46,14 @@ pub async fn import_zip(dir: State<'_, DataDir>, src: String) -> Result<(), Stri
     let base = dir.0.clone();
     let r = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         let mut za = zip::ZipArchive::new(File::open(&src).map_err(|e| e.to_string())?).map_err(|_| "bukan file zip yang valid".to_string())?;
-        // validasi state.json lebih dulu
         let mut state = String::new();
         za.by_name("state.json").map_err(|_| "state.json tidak ada di zip".to_string())?
             .read_to_string(&mut state).map_err(|e| e.to_string())?;
         serde_json::from_str::<serde_json::Value>(&state).map_err(|_| "state.json rusak".to_string())?;
-        // cadangkan data sekarang
         let _ = fs::copy(base.join("state.json"), base.join("backups").join("state-before-import.json"));
         for i in 0..za.len() {
             let mut e = za.by_index(i).map_err(|e| e.to_string())?;
-            let Some(rel) = e.enclosed_name() else { continue }; // tolak path traversal
+            let Some(rel) = e.enclosed_name() else { continue };
             let s = rel.to_string_lossy().replace('\\', "/");
             let ok = s.starts_with("photos/") || s.starts_with("audio/");
             if !ok || e.is_dir() { continue; }

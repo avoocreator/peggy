@@ -10,7 +10,6 @@ import { sfx } from '../../audio/engine';
 
 const BOX = { w: 212, h: 150 };
 
-/** Gambar widget yang sebenarnya, diperkecil. Tidak bisa diklik (klik jatuh ke kartunya). */
 function Preview({ type }: { type: WidgetType | 'sticky' }) {
   const petId = useData((d) => d.pet.lockedId);
   let w: number, h: number, inner;
@@ -29,7 +28,6 @@ function Preview({ type }: { type: WidgetType | 'sticky' }) {
   );
 }
 
-/** Laci widget: tambah apa saja ke papan. Tidak modal, papan tetap bisa diatur di belakangnya. */
 export function Drawer() {
   const widgets = useData((d) => d.widgets);
   const boards = useData((d) => d.boards);

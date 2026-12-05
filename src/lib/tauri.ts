@@ -1,7 +1,3 @@
-/**
- * Pembungkus Tauri. Saat dijalankan di browser biasa (npm run dev) semua
- * perintah memakai fallback sederhana sehingga UI tetap bisa dikembangkan.
- */
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 export async function invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -23,7 +19,6 @@ export async function emit(event: string, payload?: unknown): Promise<void> {
   const { emit: e } = await import('@tauri-apps/api/event');
   await e(event, payload);
 }
-/** Dengar event lokal (browser) atau Tauri */
 export function onEvent<T>(event: string, cb: (p: T) => void): () => void {
   if (!isTauri) {
     const h = (e: Event) => cb((e as CustomEvent).detail as T);

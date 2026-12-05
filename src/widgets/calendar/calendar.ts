@@ -15,7 +15,7 @@ export const maskUrl = (u: string) => (u.length > 34 ? u.slice(0, 22) + '…' + 
 
 export async function loadCalendarCache(): Promise<void> {
   const t = await readCache('calendar');
-  if (t) { try { raw = parseIcs(t); emit(); } catch { /* cache rusak diabaikan */ } }
+  if (t) { try { raw = parseIcs(t); emit(); } catch {} }
 }
 
 async function fetchText(url: string): Promise<string> {
@@ -25,7 +25,6 @@ async function fetchText(url: string): Promise<string> {
   return r.text();
 }
 
-/** Ambil iCal. URL lama tidak dihapus sebelum yang baru berhasil (lihat Settings). */
 export async function syncCalendar(urlOverride?: string): Promise<{ ok: boolean; error?: string; count?: number }> {
   const url = normalizeUrlSafe(urlOverride ?? getState().data.calendar.icalUrl);
   if (!url) return { ok: false, error: 'URL kosong' };

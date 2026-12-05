@@ -23,8 +23,8 @@ export interface CustomColorScheme {
 export interface Todo {
   id: string; text: string; done: boolean; priority: Priority;
   createdAt: number; doneAt: number | null;
-  carriedFrom: string | null;   // tanggal asal bila carry-over
-  movedTo: string | null;       // sudah dipindah ke hari ini (agar tepat sekali)
+  carriedFrom: string | null;
+  movedTo: string | null;
   coinRef: string | null;
 }
 export interface Sticky { board?: string; id: string; text: string; color: string; x: number; y: number; w: number; h: number; rotation: number; z: number }
@@ -37,7 +37,6 @@ export interface LedgerEntry { id: string; date: string; source: 'pomodoro' | 't
 export type WidgetType = 'shelf' | 'polaroids' | 'date' | 'clock' | 'todo' | 'calendar' | 'radio' | 'windowRoom' | 'brand' | 'progress' | 'journal' | 'pet' | 'status'
   | 'habit' | 'countdown' | 'links' | 'doodle' | 'kanban' | 'stopwatch' | 'worldclock' | 'calculator'
   | 'nowplaying' | 'sysmon' | 'clipboard' | 'quicktoggles';
-/** Satu widget di papan. x,y dalam piksel panggung (1600x900); s = skala; z = urutan tumpukan. */
 export interface WidgetInst { id: string; type: WidgetType; x: number; y: number; s: number; z: number; title?: string; tint?: string; locked?: boolean }
 export interface BoardInfo { id: string; name: string; widgets: WidgetInst[] }
 export interface DockApp { id: string; path: string; label: string }
@@ -83,11 +82,11 @@ export interface AppData {
   calendar: { icalUrl: string; lastSyncAt: number | null; error: string | null };
   pet: { locked: boolean; lockedId: PetId; equipped: { head: string | null; eyes: string | null; neck: string | null } };
   economy: { ledger: LedgerEntry[]; unlocked: string[]; shelf: string[] };
-  layout: Record<string, { x: number; y: number }>;   // lama (v1), hanya dipakai migrasi
-  widgets: WidgetInst[];          // widget papan yang AKTIF (boards[i].widgets disinkronkan saat pindah papan)
+  layout: Record<string, { x: number; y: number }>;
+  widgets: WidgetInst[];
   boards: BoardInfo[];
-  board: string;                  // id papan aktif
-  wdata: Record<string, unknown>; // data per-widget (habit, countdown, dst.), kunci = id widget
+  board: string;
+  wdata: Record<string, unknown>;
   dock: { apps: DockApp[] };
 }
 
@@ -129,9 +128,7 @@ export function defaultData(): AppData {
   };
 }
 
-/** Posisi bawaan widget (persen dari panggung 1600x900). */
 export const STAGE = { w: 1600, h: 900 };
-/** Ukuran dasar tiap tipe widget (px panggung). */
 export const WIDGET_SIZE: Record<WidgetType, { w: number; h: number }> = {
   shelf: { w: 420, h: 140 }, polaroids: { w: 440, h: 225 }, date: { w: 180, h: 40 }, clock: { w: 84, h: 40 },
   todo: { w: 330, h: 470 }, calendar: { w: 320, h: 650 }, radio: { w: 270, h: 285 }, windowRoom: { w: 170, h: 290 },
@@ -141,7 +138,6 @@ export const WIDGET_SIZE: Record<WidgetType, { w: number; h: number }> = {
   kanban: { w: 500, h: 310 }, stopwatch: { w: 230, h: 190 }, worldclock: { w: 260, h: 200 }, calculator: { w: 230, h: 320 },
   nowplaying: { w: 310, h: 170 }, sysmon: { w: 310, h: 170 }, clipboard: { w: 330, h: 270 }, quicktoggles: { w: 340, h: 128 },
 };
-/** Tata letak v1 (persen). Dipakai hanya untuk memigrasi pengguna lama. */
 export const DEFAULT_LAYOUT: Record<string, { x: number; y: number; w: number; h: number }> = {
   shelf: { x: 2.5, y: 2.7, w: 420, h: 140 },
   polaroids: { x: 30.6, y: 2.2, w: 440, h: 225 },

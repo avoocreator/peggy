@@ -40,7 +40,6 @@ export function Todo() {
 
   const submit = () => { if (text.trim()) { addTodo(text, day); setText(''); requestAnimationFrame(() => listRef.current?.scrollTo({ top: 1e5, behavior: 'smooth' })); } };
 
-  // drag urut dengan pegangan; baris lain bergeser saat melewati tengah
   const onGrip = (e: React.PointerEvent, id: string) => {
     e.preventDefault();
     const root = listRef.current!;

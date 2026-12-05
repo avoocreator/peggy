@@ -1,5 +1,3 @@
-//! Widget Tahap 2: media yang sedang diputar, monitor CPU/RAM, tombol cepat.
-//! Windows: WinRT SMTC, GetSystemTimes, registry. Linux: playerctl, /proc, gsettings/KDE (upaya terbaik).
 use serde::Serialize;
 use std::process::Command;
 
@@ -10,7 +8,6 @@ pub struct SysMon { cpu: f32, ram: f32 }
 #[derive(Serialize, Default)]
 pub struct QuickState { dark: Option<bool>, dnd: Option<bool> }
 
-/// Jalankan perintah tanpa jendela konsol dan kembalikan stdout.
 fn run(cmd: &str, args: &[&str]) -> Option<String> {
     let mut c = Command::new(cmd);
     c.args(args);
@@ -87,7 +84,7 @@ mod imp {
         let cpu = match *g {
             Some(p) => {
                 let (di, dk, du) = (cur.0.saturating_sub(p.0), cur.1.saturating_sub(p.1), cur.2.saturating_sub(p.2));
-                let total = dk + du; // kernel sudah termasuk idle
+                let total = dk + du;
                 if total == 0 { 0.0 } else { (100.0 * (1.0 - di as f64 / total as f64)).clamp(0.0, 100.0) as f32 }
             }
             None => 0.0,
@@ -147,7 +144,7 @@ mod imp {
             let s = std::fs::read_to_string("/proc/stat").ok()?;
             let v: Vec<u64> = s.lines().next()?.split_whitespace().skip(1).filter_map(|x| x.parse().ok()).collect();
             if v.len() < 5 { return None; }
-            Some((v[3] + v[4], v.iter().sum())) // idle+iowait, total
+            Some((v[3] + v[4], v.iter().sum()))
         }
         use std::sync::Mutex;
         static PREV: Mutex<Option<(u64, u64)>> = Mutex::new(None);
