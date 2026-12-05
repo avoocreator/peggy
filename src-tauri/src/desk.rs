@@ -76,10 +76,11 @@ pub fn launch_exe(app: AppHandle, path: String) -> Result<(), String> {
 mod imp {
     use super::*;
     use base64::Engine;
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use std::ffi::c_void;
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::Mutex;
+    use std::time::{SystemTime, UNIX_EPOCH};
     use windows::core::{w, PCWSTR, PWSTR};
     use windows::Win32::Foundation::*;
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
@@ -105,8 +106,16 @@ mod imp {
     const KEYEVENTF_KEYUP: u32 = 0x0002;
 
     static ICONS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
+    static THUMB_CACHE: Mutex<Option<HashMap<isize, String>>> = Mutex::new(None);
+    static SNAP_BUSY: AtomicBool = AtomicBool::new(false);
+    static LAST_SNAP_MS: AtomicU64 = AtomicU64::new(0);
+    static LAST_SNAP_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
     static ORIG_TASKBAR: AtomicU32 = AtomicU32::new(u32::MAX);
     static WANT_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+    fn now_ms() -> u64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    }
 
     fn hwnd_of(id: isize) -> HWND { HWND(id as *mut c_void) }
 
@@ -126,8 +135,20 @@ mod imp {
         let out = &mut *(lparam.0 as *mut Vec<HWND>);
         if !IsWindowVisible(hwnd).as_bool() { return TRUE; }
         if let Ok(owner) = GetWindow(hwnd, GW_OWNER) { if !owner.0.is_null() { return TRUE; } }
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-        if ex & WS_EX_TOOLWINDOW.0 != 0 && ex & WS_EX_APPWINDOW.0 == 0 { return TRUE; }
+        let has_appwindow = ex & WS_EX_APPWINDOW.0 != 0;
+        if !has_appwindow {
+            // Abaikan tool window, overlay tanpa fokus, dan overlay click-through (mis. notch/island/HUD)
+            if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT.0) != 0 {
+                return TRUE;
+            }
+            // Abaikan jendela frameless always-on-top tanpa tombol/caption jendela standar
+            let has_frame_or_ctl = style & (WS_CAPTION.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0) != 0;
+            if (ex & WS_EX_TOPMOST.0 != 0) && !has_frame_or_ctl {
+                return TRUE;
+            }
+        }
         if GetWindowTextLengthW(hwnd) == 0 { return TRUE; }
         let mut cloaked = 0u32;
         let _ = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4);
@@ -135,9 +156,30 @@ mod imp {
         let mut cls = [0u16; 64];
         let n = GetClassNameW(hwnd, &mut cls) as usize;
         let c = String::from_utf16_lossy(&cls[..n]);
-        if c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" { return TRUE; }
+        if matches!(
+            c.as_str(),
+            "Progman"
+                | "WorkerW"
+                | "Shell_TrayWnd"
+                | "Shell_SecondaryTrayWnd"
+                | "Windows.UI.Core.CoreWindow"
+                | "ApplicationManager_DesktopShellWindow"
+                | "ForegroundStaging"
+        ) {
+            return TRUE;
+        }
         out.push(hwnd);
         TRUE
+    }
+
+    fn cache_thumb(id: isize, img: &str) {
+        if let Ok(mut g) = THUMB_CACHE.lock() {
+            g.get_or_insert_with(HashMap::new).insert(id, img.to_string());
+        }
+    }
+
+    fn get_cached_thumb(id: isize) -> Option<String> {
+        THUMB_CACHE.lock().ok()?.as_ref()?.get(&id).cloned()
     }
 
     /// Kembalikan SEMUA jendela aplikasi terbuka (termasuk banyak jendela dari app yang sama, mis. 2 jendela Firefox).
@@ -145,6 +187,29 @@ mod imp {
         let mut hs: Vec<HWND> = Vec::new();
         let fg = unsafe { GetForegroundWindow() };
         unsafe { let _ = EnumWindows(Some(enum_proc), LPARAM(&mut hs as *mut Vec<HWND> as isize)); }
+        let live_ids: HashSet<isize> = hs.iter().map(|h| h.0 as isize).collect();
+        if let Ok(mut g) = THUMB_CACHE.lock() {
+            if let Some(m) = g.as_mut() {
+                m.retain(|k, _| live_ids.contains(k));
+            }
+        }
+
+        // Snapshot ringan jendela foreground yang sedang tampil agar saat diminimalkan nanti tetap punya pratinjau.
+        let fg_id = fg.0 as isize;
+        if live_ids.contains(&fg_id) && unsafe { !IsIconic(fg).as_bool() } {
+            let t = now_ms();
+            let same_win = LAST_SNAP_HWND.load(Ordering::Relaxed) == fg_id;
+            let stale = !same_win || t.saturating_sub(LAST_SNAP_MS.load(Ordering::Relaxed)) > 6000;
+            if stale && !SNAP_BUSY.swap(true, Ordering::SeqCst) {
+                LAST_SNAP_HWND.store(fg_id, Ordering::Relaxed);
+                LAST_SNAP_MS.store(t, Ordering::Relaxed);
+                std::thread::spawn(move || {
+                    let _ = capture_and_cache(fg_id);
+                    SNAP_BUSY.store(false, Ordering::SeqCst);
+                });
+            }
+        }
+
         let mut out = Vec::new();
         for h in hs {
             let Some(exe) = (unsafe { exe_of(h) }) else { continue };
@@ -199,8 +264,21 @@ mod imp {
         true
     }
 
-    /// Tangkap pratinjau jendela (thumbnail) dengan beberapa fallback agar Firefox/Chrome/Electron tetap muncul.
+    /// Tangkap pratinjau jendela (thumbnail) dengan beberapa fallback + cache untuk jendela yang diminimalkan.
     pub fn window_preview(id: isize) -> Option<String> {
+        let h = hwnd_of(id);
+        unsafe {
+            if !IsWindow(h).as_bool() || !IsWindowVisible(h).as_bool() {
+                return None;
+            }
+            if IsIconic(h).as_bool() {
+                return get_cached_thumb(id);
+            }
+        }
+        capture_and_cache(id).or_else(|| get_cached_thumb(id))
+    }
+
+    fn capture_and_cache(id: isize) -> Option<String> {
         let h = hwnd_of(id);
         unsafe {
             if !IsWindow(h).as_bool() || !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
@@ -231,12 +309,14 @@ mod imp {
 
             // Strategi 1: PrintWindow(PW_RENDERFULLCONTENT = 2)
             if PrintWindow(h.0, mem_dc.0, 2) != 0 {
+                let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                 if lines != 0 && !is_all_black(&px) { captured = true; }
             }
 
             // Strategi 2: PrintWindow(0)
             if !captured && PrintWindow(h.0, mem_dc.0, 0) != 0 {
+                let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                 if lines != 0 && !is_all_black(&px) { captured = true; }
             }
@@ -246,6 +326,7 @@ mod imp {
                 let win_dc = GetWindowDC(h);
                 if !win_dc.is_invalid() {
                     if BitBlt(mem_dc, 0, 0, w, hh, win_dc, 0, 0, SRCCOPY).is_ok() {
+                        let _ = GdiFlush();
                         let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                         if lines != 0 && !is_all_black(&px) { captured = true; }
                     }
@@ -253,8 +334,9 @@ mod imp {
                 }
             }
 
-            // Strategi 4: BitBlt dari layar di area jendela (ampuh untuk GPU-accelerated browser yang sedang tampil)
-            if !captured && BitBlt(mem_dc, 0, 0, w, hh, screen_dc, rect.left, rect.top, SRCCOPY).is_ok() {
+            // Strategi 4: BitBlt dari layar hanya jika jendela ini sedang di foreground (tidak tertimpa jendela lain)
+            if !captured && GetForegroundWindow() == h && BitBlt(mem_dc, 0, 0, w, hh, screen_dc, rect.left, rect.top, SRCCOPY).is_ok() {
+                let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                 if lines != 0 && !is_all_black(&px) { captured = true; }
             }
@@ -269,10 +351,12 @@ mod imp {
                     let rgb = image::DynamicImage::ImageRgba8(thumb).to_rgb8();
                     let mut buf = std::io::Cursor::new(Vec::new());
                     if rgb.write_to(&mut buf, image::ImageFormat::Jpeg).is_ok() {
-                        result = Some(format!(
+                        let encoded = format!(
                             "data:image/jpeg;base64,{}",
                             base64::engine::general_purpose::STANDARD.encode(buf.into_inner())
-                        ));
+                        );
+                        cache_thumb(id, &encoded);
+                        result = Some(encoded);
                     }
                 }
             }

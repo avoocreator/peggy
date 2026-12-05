@@ -151,10 +151,27 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const trayRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const rafRef = useRef(0);
+  const thumbCacheRef = useRef<Record<number, string | null>>({});
+  const expandedRef = useRef(false);
+  const previewOpenRef = useRef(false);
+  previewOpenRef.current = Boolean(preview);
+
+  const setExpanded = async (next: boolean) => {
+    if (!standalone || expandedRef.current === next) return;
+    expandedRef.current = next;
+    await dockSetExpanded(next);
+  };
 
   useEffect(() => {
     let dead = false;
-    const tick = () => listWindows().then((w) => { if (!dead) setWins(w); });
+    const tick = () => listWindows().then((w) => {
+      if (dead) return;
+      setWins(w);
+      const live = new Set(w.map((x) => x.id));
+      for (const k of Object.keys(thumbCacheRef.current)) {
+        if (!live.has(Number(k))) delete thumbCacheRef.current[Number(k)];
+      }
+    });
     tick();
     const t = window.setInterval(tick, 1800);
     return () => { dead = true; window.clearInterval(t); };
@@ -188,13 +205,13 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     const onDown = (e: PointerEvent) => {
       if (!(e.target as HTMLElement).closest('.md-ctx')) {
         setCtx(null);
-        if (standalone && !preview) dockSetExpanded(false);
+        if (!preview) void setExpanded(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCtx(null);
-        if (standalone && !preview) dockSetExpanded(false);
+        if (!preview) void setExpanded(false);
       }
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -209,7 +226,10 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     cancelAnimationFrame(rafRef.current);
     window.clearTimeout(hoverTimer.current);
     window.clearTimeout(closeTimer.current);
-    if (standalone) dockSetExpanded(false);
+    if (standalone && expandedRef.current) {
+      expandedRef.current = false;
+      dockSetExpanded(false);
+    }
   }, [standalone]);
 
   const syncPin = (exe: string, label: string) => {
@@ -326,23 +346,35 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       closePreviewSoon();
       return;
     }
+    const delay = previewOpenRef.current ? 60 : 170;
     hoverTimer.current = window.setTimeout(async () => {
-      const count = Math.min(it.windows.length, 4);
-      const halfW = Math.min(480, count * 124);
+      const winsSlice = it.windows.slice(0, 4);
+      const halfW = Math.min(480, winsSlice.length * 124);
       const x = anchorX(el, halfW);
-      if (standalone) await dockSetExpanded(true);
-      setPreview({ itemKey: it.key, x, thumbs: {}, loading: true });
+      await setExpanded(true);
+
+      const cached: Record<number, string | null> = {};
+      let allCached = true;
+      for (const w of winsSlice) {
+        const prev = thumbCacheRef.current[w.id];
+        if (typeof prev === 'string') cached[w.id] = prev;
+        else allCached = false;
+      }
+      setPreview({ itemKey: it.key, x, thumbs: cached, loading: !allCached });
 
       const entries = await Promise.all(
-        it.windows.slice(0, 4).map(async (w) => [w.id, await windowPreview(w.id)] as const),
+        winsSlice.map(async (w) => [w.id, await windowPreview(w.id)] as const),
       );
+      for (const [id, img] of entries) {
+        if (img) thumbCacheRef.current[id] = img;
+      }
       setPreview((cur) => {
         if (!cur || cur.itemKey !== it.key) return cur;
         const thumbs: Record<number, string | null> = {};
-        for (const [id, img] of entries) thumbs[id] = img;
+        for (const [id, img] of entries) thumbs[id] = img ?? thumbCacheRef.current[id] ?? null;
         return { ...cur, thumbs, loading: false };
       });
-    }, 170);
+    }, delay);
   };
 
   const closePreviewSoon = () => {
@@ -350,7 +382,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => {
       setPreview(null);
-      if (standalone && !ctx) dockSetExpanded(false);
+      if (!ctx) void setExpanded(false);
     }, 320);
   };
 
@@ -363,7 +395,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     if (it.windows.length === 1) {
       activateWindow(it.windows[0].id);
       setPreview(null);
-      if (standalone) dockSetExpanded(false);
+      void setExpanded(false);
     } else if (it.windows.length > 1) {
       // Jika sudah ada preview terbuka, aktifkan jendela berikutnya; kalau belum, buka preview semua jendela
       const activeIdx = it.windows.findIndex((w) => w.active);
@@ -385,7 +417,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     window.clearTimeout(closeTimer.current);
     setPreview(null);
     sfx('click');
-    if (standalone) await dockSetExpanded(true);
+    await setExpanded(true);
     setCtx({ itemKey: it.key, x: anchorX(el, 118) });
   };
 
@@ -450,7 +482,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('pop');
                     activateWindow(w.id);
                     setPreview(null);
-                    if (standalone) dockSetExpanded(false);
+                    void setExpanded(false);
                   }}
                 >
                   <i className="md-prev-pin" aria-hidden="true" />
@@ -470,7 +502,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                           closeWindow(w.id);
                           if (previewItem.windows.length <= 1) {
                             setPreview(null);
-                            if (standalone) dockSetExpanded(false);
+                            void setExpanded(false);
                           }
                         }}
                       >✕</button>
@@ -513,7 +545,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                       sfx('pop');
                       activateWindow(w.id);
                       setCtx(null);
-                      if (standalone) dockSetExpanded(false);
+                      void setExpanded(false);
                     }}
                   >
                     <span className="md-ctx-dot" />
@@ -532,7 +564,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('pop');
                     launchExe(ctxItem.path!).catch(() => toast('Tidak bisa membuka jendela baru.'));
                     setCtx(null);
-                    if (standalone) dockSetExpanded(false);
+                    void setExpanded(false);
                   }}
                 >
                   <span>＋</span>
@@ -546,7 +578,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   onClick={() => {
                     syncUnpin(ctxItem.pinId!);
                     setCtx(null);
-                    if (standalone) dockSetExpanded(false);
+                    void setExpanded(false);
                   }}
                 >
                   <span>⌫</span>
@@ -559,7 +591,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   onClick={() => {
                     syncPin(ctxItem.path!, ctxItem.label);
                     setCtx(null);
-                    if (standalone) dockSetExpanded(false);
+                    void setExpanded(false);
                   }}
                 >
                   <span>📌</span>
@@ -577,7 +609,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('paper-crumple', { gain: .6 });
                     ctxItem.windows.forEach((w) => closeWindow(w.id));
                     setCtx(null);
-                    if (standalone) dockSetExpanded(false);
+                    void setExpanded(false);
                   }}
                 >
                   <span>✕</span>
@@ -590,7 +622,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('paper-crumple', { gain: .8 });
                     killWindowProcess(ctxItem.windows[0].id);
                     setCtx(null);
-                    if (standalone) dockSetExpanded(false);
+                    void setExpanded(false);
                   }}
                 >
                   <span>⊘</span>

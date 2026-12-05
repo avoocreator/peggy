@@ -44,10 +44,18 @@ fn dock_bounds(expanded: bool) -> (i32, i32, u32, u32) {
 }
 
 fn layout_dock(app: &AppHandle) {
-    let Some(dock) = app.get_webview_window(DOCK) else { return };
     let (x, y, w, h) = dock_bounds(DOCK_EXPANDED.load(Ordering::SeqCst));
-    let _ = dock.set_position(PhysicalPosition::new(x, y));
-    let _ = dock.set_size(PhysicalSize::new(w, h));
+    #[cfg(windows)]
+    {
+        let _ = app;
+        win32::set_dock_bounds(x, y, w, h);
+    }
+    #[cfg(not(windows))]
+    {
+        let Some(dock) = app.get_webview_window(DOCK) else { return };
+        let _ = dock.set_position(PhysicalPosition::new(x, y));
+        let _ = dock.set_size(PhysicalSize::new(w, h));
+    }
 }
 
 fn place(app: &AppHandle, index: usize) {
@@ -125,10 +133,31 @@ mod win32 {
         }
     }
 
+    static LAST_DOCK_BOUNDS: std::sync::Mutex<Option<(i32, i32, u32, u32)>> = std::sync::Mutex::new(None);
+
+    /// Ubah posisi dan ukuran Dock dalam satu panggilan SetWindowPos atomik agar tidak melompat 1 frame.
+    pub fn set_dock_bounds(x: i32, y: i32, w: u32, h: u32) {
+        if let Ok(mut g) = LAST_DOCK_BOUNDS.lock() {
+            if *g == Some((x, y, w, h)) { return; }
+            *g = Some((x, y, w, h));
+        }
+        unsafe {
+            let Ok(dock_hwnd) = FindWindowW(PCWSTR::null(), w!("Peg-Dock Bar")) else { return };
+            let _ = SetWindowPos(
+                dock_hwnd,
+                HWND::default(),
+                x,
+                y,
+                w as i32,
+                h as i32,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
+
     pub fn raise_dock_topmost() {
         unsafe {
             let Ok(dock_hwnd) = FindWindowW(PCWSTR::null(), w!("Peg-Dock Bar")) else { return };
-            let _ = ShowWindow(dock_hwnd, SW_SHOWNOACTIVATE);
             let _ = SetWindowPos(
                 dock_hwnd,
                 HWND_TOPMOST,
@@ -136,7 +165,7 @@ mod win32 {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
         }
     }
