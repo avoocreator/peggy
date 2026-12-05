@@ -1,4 +1,4 @@
-//! Jendela papan (bertahan saat Win+D di atas wallpaper), jendela Dock overlay (always-on-top + hot-edge fullscreen),
+//! Jendela papan (bertahan saat Win+D di atas wallpaper), jendela Dock overlay (always-on-top + click-through tanpa resize + hot-edge fullscreen),
 //! dan jendela Quick Capture.
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
@@ -13,15 +13,17 @@ const DOCK: &str = "dock";
 const CAPTURE: &str = "capture";
 
 const DOCK_COMPACT_H: i32 = 104;
-const DOCK_EXPANDED_H: i32 = 310;
+const DOCK_WINDOW_H: i32 = 310;
 
 /// true = papan sengaja dibawa ke depan (hotkey/tray); keeper tidak boleh menurunkannya.
 static FRONT: AtomicBool = AtomicBool::new(false);
 static HIDDEN: AtomicBool = AtomicBool::new(false);
-/// true = dock sedang membuka pratinjau jendela atau menu klik kanan.
+/// true = dock sedang membuka pratinjau jendela atau menu klik kanan (area atas bar menerima klik).
 static DOCK_EXPANDED: AtomicBool = AtomicBool::new(false);
 /// true = dock sedang tampil.
 static DOCK_SHOWN: AtomicBool = AtomicBool::new(true);
+/// true = jendela dock sedang click-through (kursor di area transparan di atas bar).
+static DOCK_CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
 
 // Geometri monitor aktif dalam piksel fisik
 static MON_X: AtomicI32 = AtomicI32::new(0);
@@ -30,13 +32,14 @@ static MON_W: AtomicU32 = AtomicU32::new(1600);
 static MON_H: AtomicU32 = AtomicU32::new(900);
 static MON_SCALE: AtomicU32 = AtomicU32::new(100); // scale_factor * 100
 
-fn dock_bounds(expanded: bool) -> (i32, i32, u32, u32) {
+/// Tinggi jendela dock selalu tetap (DOCK_WINDOW_H) agar tidak pernah resize/kedip saat hover preview.
+fn dock_bounds() -> (i32, i32, u32, u32) {
     let mx = MON_X.load(Ordering::SeqCst);
     let my = MON_Y.load(Ordering::SeqCst);
     let mw = MON_W.load(Ordering::SeqCst) as i32;
     let mh = MON_H.load(Ordering::SeqCst) as i32;
     let scale = (MON_SCALE.load(Ordering::SeqCst) as f64) / 100.0;
-    let h = ((if expanded { DOCK_EXPANDED_H } else { DOCK_COMPACT_H }) as f64 * scale).round() as i32;
+    let h = (DOCK_WINDOW_H as f64 * scale).round() as i32;
     let max_w = ((1320.0 * scale).round() as i32).min((mw - 20).max(360));
     let x = mx + (mw - max_w) / 2;
     let y = my + mh - h;
@@ -44,7 +47,7 @@ fn dock_bounds(expanded: bool) -> (i32, i32, u32, u32) {
 }
 
 fn layout_dock(app: &AppHandle) {
-    let (x, y, w, h) = dock_bounds(DOCK_EXPANDED.load(Ordering::SeqCst));
+    let (x, y, w, h) = dock_bounds();
     #[cfg(windows)]
     {
         let _ = app;
@@ -135,7 +138,7 @@ mod win32 {
 
     static LAST_DOCK_BOUNDS: std::sync::Mutex<Option<(i32, i32, u32, u32)>> = std::sync::Mutex::new(None);
 
-    /// Ubah posisi dan ukuran Dock dalam satu panggilan SetWindowPos atomik agar tidak melompat 1 frame.
+    /// Ubah posisi dan ukuran Dock dalam satu panggilan SetWindowPos atomik (hanya saat inisialisasi / ganti monitor).
     pub fn set_dock_bounds(x: i32, y: i32, w: u32, h: u32) {
         if let Ok(mut g) = LAST_DOCK_BOUNDS.lock() {
             if *g == Some((x, y, w, h)) { return; }
@@ -272,18 +275,33 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             }
         });
 
-        // Hot-edge watcher untuk Dock: hanya panggil show/hide/raise saat state benar-benar berubah agar tidak berkedip
+        // Watcher Dock: kelola click-through (tanpa resize -> nol kedip) + hot-edge reveal saat app fullscreen
         let h_dock = app.clone();
         std::thread::spawn(move || {
             let mut last_hover = Instant::now();
             loop {
-                std::thread::sleep(Duration::from_millis(85));
+                std::thread::sleep(Duration::from_millis(55));
                 let Some(dock) = h_dock.get_webview_window(DOCK) else { continue };
                 let mx = MON_X.load(Ordering::SeqCst);
                 let my = MON_Y.load(Ordering::SeqCst);
                 let mw = MON_W.load(Ordering::SeqCst) as i32;
                 let mh = MON_H.load(Ordering::SeqCst) as i32;
                 let mon_bottom = my + mh;
+                let scale = (MON_SCALE.load(Ordering::SeqCst) as f64) / 100.0;
+                let compact_h = (DOCK_COMPACT_H as f64 * scale).round() as i32;
+                let expanded = DOCK_EXPANDED.load(Ordering::SeqCst);
+                let (dx, dy, dw, dh) = dock_bounds();
+
+                let cursor = win32::cursor_pos();
+
+                // Atur click-through area transparan di atas dock tanpa mengubah ukuran HWND
+                if let Some((cx, cy)) = cursor {
+                    let in_bar_strip = cx >= dx - 12 && cx <= dx + dw as i32 + 12 && cy >= mon_bottom - compact_h && cy <= mon_bottom;
+                    let want_passthrough = !expanded && !in_bar_strip;
+                    if DOCK_CLICK_THROUGH.swap(want_passthrough, Ordering::SeqCst) != want_passthrough {
+                        let _ = dock.set_ignore_cursor_events(want_passthrough);
+                    }
+                }
 
                 let covered = !FRONT.load(Ordering::SeqCst) && win32::foreground_covers_bottom(mx, my, mw, mh);
                 if !covered {
@@ -294,12 +312,11 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                     continue;
                 }
 
-                let Some((cx, cy)) = win32::cursor_pos() else { continue };
+                let Some((cx, cy)) = cursor else { continue };
                 let in_mon_x = cx >= mx && cx <= mx + mw;
-                let expanded = DOCK_EXPANDED.load(Ordering::SeqCst);
-                let (dx, dy, dw, dh) = dock_bounds(expanded);
                 let in_hot_edge = in_mon_x && cy >= mon_bottom - 4 && cy <= mon_bottom;
-                let in_dock_zone = cx >= dx - 16 && cx <= dx + dw as i32 + 16 && cy >= dy - 8 && cy <= dy + dh as i32;
+                let active_top = if expanded { dy - 8 } else { mon_bottom - compact_h - 8 };
+                let in_dock_zone = cx >= dx - 16 && cx <= dx + dw as i32 + 16 && cy >= active_top && cy <= dy + dh as i32;
 
                 if in_hot_edge || (DOCK_SHOWN.load(Ordering::SeqCst) && (in_dock_zone || expanded)) {
                     last_hover = Instant::now();
@@ -359,10 +376,16 @@ pub fn toggle_board(app: AppHandle) {
     }
 }
 
+/// Hanya mengatur mode interaksi area atas dock (click-through vs aktif) tanpa mengubah ukuran jendela -> nol kedip!
 #[tauri::command]
 pub fn dock_set_expanded(app: AppHandle, expanded: bool) {
-    if DOCK_EXPANDED.swap(expanded, Ordering::SeqCst) != expanded {
-        layout_dock(&app);
+    DOCK_EXPANDED.store(expanded, Ordering::SeqCst);
+    if expanded {
+        if DOCK_CLICK_THROUGH.swap(false, Ordering::SeqCst) {
+            if let Some(dock) = app.get_webview_window(DOCK) {
+                let _ = dock.set_ignore_cursor_events(false);
+            }
+        }
     }
 }
 

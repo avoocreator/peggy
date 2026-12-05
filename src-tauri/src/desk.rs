@@ -137,18 +137,29 @@ mod imp {
         if let Ok(owner) = GetWindow(hwnd, GW_OWNER) { if !owner.0.is_null() { return TRUE; } }
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+
+        // 1) Jendela click-through (WS_EX_TRANSPARENT) atau non-activating HUD/notch (WS_EX_NOACTIVATE) bukan app taskbar
+        if ex & (WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT.0) != 0 {
+            return TRUE;
+        }
+        // 2) Overlay transparan always-on-top tanpa frame jendela standar (mis. Gravi / Dynamic Island)
+        let is_layered_topmost = (ex & WS_EX_TOPMOST.0 != 0) && (ex & WS_EX_LAYERED.0 != 0);
+        let has_window_frame = style & (WS_THICKFRAME.0 | WS_CAPTION.0) != 0;
+        if is_layered_topmost && !has_window_frame {
+            return TRUE;
+        }
+        // 3) Tool window standar tanpa WS_EX_APPWINDOW
         let has_appwindow = ex & WS_EX_APPWINDOW.0 != 0;
         if !has_appwindow {
-            // Abaikan tool window, overlay tanpa fokus, dan overlay click-through (mis. notch/island/HUD)
-            if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT.0) != 0 {
+            if ex & WS_EX_TOOLWINDOW.0 != 0 {
                 return TRUE;
             }
-            // Abaikan jendela frameless always-on-top tanpa tombol/caption jendela standar
             let has_frame_or_ctl = style & (WS_CAPTION.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0) != 0;
             if (ex & WS_EX_TOPMOST.0 != 0) && !has_frame_or_ctl {
                 return TRUE;
             }
         }
+
         if GetWindowTextLengthW(hwnd) == 0 { return TRUE; }
         let mut cloaked = 0u32;
         let _ = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut c_void, 4);
@@ -182,6 +193,10 @@ mod imp {
         THUMB_CACHE.lock().ok()?.as_ref()?.get(&id).cloned()
     }
 
+    fn has_cached_thumb(id: isize) -> bool {
+        THUMB_CACHE.lock().ok().and_then(|g| g.as_ref().map(|m| m.contains_key(&id))).unwrap_or(false)
+    }
+
     /// Kembalikan SEMUA jendela aplikasi terbuka (termasuk banyak jendela dari app yang sama, mis. 2 jendela Firefox).
     pub fn list_windows() -> Vec<OpenWindow> {
         let mut hs: Vec<HWND> = Vec::new();
@@ -194,19 +209,32 @@ mod imp {
             }
         }
 
-        // Snapshot ringan jendela foreground yang sedang tampil agar saat diminimalkan nanti tetap punya pratinjau.
-        let fg_id = fg.0 as isize;
-        if live_ids.contains(&fg_id) && unsafe { !IsIconic(fg).as_bool() } {
+        // Warm-up THUMB_CACHE secara proaktif:
+        // 1) Segera tangkap foreground window setiap pindah fokus atau tiap 2000ms
+        // 2) Jika foreground sudah segar, tangkap 1 jendela visible lain yang belum punya cache
+        if !SNAP_BUSY.load(Ordering::SeqCst) {
+            let fg_id = fg.0 as isize;
             let t = now_ms();
-            let same_win = LAST_SNAP_HWND.load(Ordering::Relaxed) == fg_id;
-            let stale = !same_win || t.saturating_sub(LAST_SNAP_MS.load(Ordering::Relaxed)) > 6000;
-            if stale && !SNAP_BUSY.swap(true, Ordering::SeqCst) {
+            let fg_ready = live_ids.contains(&fg_id) && unsafe { !IsIconic(fg).as_bool() };
+            let fg_stale = fg_ready && (LAST_SNAP_HWND.load(Ordering::Relaxed) != fg_id || t.saturating_sub(LAST_SNAP_MS.load(Ordering::Relaxed)) > 2000);
+
+            let target_id: Option<isize> = if fg_stale {
                 LAST_SNAP_HWND.store(fg_id, Ordering::Relaxed);
                 LAST_SNAP_MS.store(t, Ordering::Relaxed);
-                std::thread::spawn(move || {
-                    let _ = capture_and_cache(fg_id);
-                    SNAP_BUSY.store(false, Ordering::SeqCst);
-                });
+                Some(fg_id)
+            } else {
+                hs.iter()
+                    .map(|h| h.0 as isize)
+                    .find(|&id| !has_cached_thumb(id) && unsafe { !IsIconic(hwnd_of(id)).as_bool() })
+            };
+
+            if let Some(snap_id) = target_id {
+                if !SNAP_BUSY.swap(true, Ordering::SeqCst) {
+                    std::thread::spawn(move || {
+                        let _ = capture_and_cache(snap_id);
+                        SNAP_BUSY.store(false, Ordering::SeqCst);
+                    });
+                }
             }
         }
 
@@ -228,7 +256,6 @@ mod imp {
         unsafe {
             if !IsWindow(h).as_bool() { return; }
             if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); }
-            // SwitchToThisWindow lebih andal untuk jendela yang sulit diaktifkan (termasuk sebagian jendela sistem)
             SwitchToThisWindow(h.0, 1);
             let _ = BringWindowToTop(h);
             let _ = SetForegroundWindow(h);
@@ -253,7 +280,6 @@ mod imp {
     }
 
     fn is_all_black(px: &[u8]) -> bool {
-        // Sampel tiap 32 piksel agar cepat
         let mut non_zero = 0usize;
         for chunk in px.chunks(4).step_by(32) {
             if chunk.len() >= 3 && (chunk[0] > 4 || chunk[1] > 4 || chunk[2] > 4) {
@@ -309,6 +335,13 @@ mod imp {
 
             // Strategi 1: PrintWindow(PW_RENDERFULLCONTENT = 2)
             if PrintWindow(h.0, mem_dc.0, 2) != 0 {
+                let _ = GdiFlush();
+                let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
+                if lines != 0 && !is_all_black(&px) { captured = true; }
+            }
+
+            // Strategi 1b: PrintWindow(PW_CLIENTONLY | PW_RENDERFULLCONTENT = 3) — ampuh untuk Electron/Discord/Chromium
+            if !captured && PrintWindow(h.0, mem_dc.0, 3) != 0 {
                 let _ = GdiFlush();
                 let lines = GetDIBits(mem_dc, bmp, 0, hh as u32, Some(px.as_mut_ptr() as *mut c_void), &mut bmi, DIB_RGB_COLORS);
                 if lines != 0 && !is_all_black(&px) { captured = true; }

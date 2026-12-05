@@ -43,7 +43,7 @@ export function App() {
       const initTheme = effectiveTheme(data.settings, new Date().getHours());
       applyTheme(initTheme, false, data.settings.customScheme);
       if (isTauri) {
-        emit('theme:sync', { theme: initTheme, customScheme: data.settings.customScheme, dockScale: data.settings.dockScale ?? 1 });
+        emit('theme:sync', { theme: initTheme, customScheme: data.settings.customScheme, dockScale: data.settings.dockScale ?? 1, hiddenApps: data.settings.hiddenApps ?? [] });
         emit('dock:apps-sync', data.dock.apps);
       }
       audio.setVolumes(data.settings.sfxVol, data.settings.ambVol, data.settings.muted);
@@ -67,11 +67,11 @@ export function App() {
         if (s.sfxVol !== prev.sfxVol || s.ambVol !== prev.ambVol || s.muted !== prev.muted) audio.setVolumes(s.sfxVol, s.ambVol, s.muted);
         if (s.reduceMotion !== prev.reduceMotion) setMotionPreference(s.reduceMotion);
         const eff = effectiveTheme(s, new Date().getHours());
-        if (s.theme !== prev.theme || s.autoDark !== prev.autoDark || s.customScheme !== prev.customScheme || s.dockScale !== prev.dockScale) {
+        if (s.theme !== prev.theme || s.autoDark !== prev.autoDark || s.customScheme !== prev.customScheme || s.dockScale !== prev.dockScale || s.hiddenApps !== prev.hiddenApps) {
           applyTheme(eff, s.theme !== prev.theme, s.customScheme);
           if (isTauri) {
             emit('theme:changed', eff);
-            emit('theme:sync', { theme: eff, customScheme: s.customScheme, dockScale: s.dockScale ?? 1 });
+            emit('theme:sync', { theme: eff, customScheme: s.customScheme, dockScale: s.dockScale ?? 1, hiddenApps: s.hiddenApps ?? [] });
           }
         }
         if (s.location !== prev.location) refreshWeather();
@@ -81,7 +81,7 @@ export function App() {
         const s = getState().data.settings;
         const eff = effectiveTheme(s, new Date().getHours());
         applyTheme(eff, true, s.customScheme);
-        if (isTauri) emit('theme:sync', { theme: eff, customScheme: s.customScheme, dockScale: s.dockScale ?? 1 });
+        if (isTauri) emit('theme:sync', { theme: eff, customScheme: s.customScheme, dockScale: s.dockScale ?? 1, hiddenApps: s.hiddenApps ?? [] });
       }, 60_000);
       cleanups.push(() => window.clearInterval(minute));
 
@@ -101,6 +101,10 @@ export function App() {
       cleanups.push(onEvent('capture:open', () => { if (!isTauri) setQc(true); }));
       cleanups.push(onEvent<{ path: string; label: string }>('dock:pin-req', ({ path, label }) => addDockApp(path, label)));
       cleanups.push(onEvent<{ id: string }>('dock:unpin-req', ({ id }) => removeDockApp(id)));
+      cleanups.push(onEvent<{ exeKey: string }>('dock:hide-app-req', ({ exeKey }) => {
+        const cur = getState().data.settings.hiddenApps ?? [];
+        if (!cur.includes(exeKey)) updateSettings({ hiddenApps: [...cur, exeKey] });
+      }));
       cleanups.push(onEvent<{ text: string; dest: 'sticky' | 'todo' | 'journal' }>('capture:submit', ({ text, dest }) => {
         if (dest === 'sticky') addSticky(text); else if (dest === 'todo') addTodo(text); else appendToJournalDraft(text);
         updateSettings({ captureDest: dest });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../../store/store';
-import { addDockApp, removeDockApp, toast } from '../../store/actions';
+import { addDockApp, removeDockApp, updateSettings, toast } from '../../store/actions';
 import {
   listWindows, activateWindow, closeWindow, killWindowProcess, launchApp, launchExe,
   appIcon, windowPreview, openStartMenu, openSearch, toggleBoard, dockSetExpanded,
@@ -127,6 +127,7 @@ function DockTile({
 export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const apps = useData((d) => d.dock.apps);
   const dockScale = useData((d) => d.settings.dockScale ?? 1);
+  const hiddenApps = useData((d) => d.settings.hiddenApps ?? []);
   const [wins, setWins] = useState<OpenWindow[]>([]);
   const [icons, setIcons] = useState<Record<string, string | null>>({});
   const [status, setStatus] = useState<SysStatus>({ battery: null, volume: null, wifi: null });
@@ -162,11 +163,16 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     await dockSetExpanded(next);
   };
 
+  const winsSigRef = useRef('');
   useEffect(() => {
     let dead = false;
     const tick = () => listWindows().then((w) => {
       if (dead) return;
-      setWins(w);
+      const sig = w.map((x) => `${x.id}:${x.active ? 1 : 0}:${x.title}`).join('|');
+      if (sig !== winsSigRef.current) {
+        winsSigRef.current = sig;
+        setWins(w);
+      }
       const live = new Set(w.map((x) => x.id));
       for (const k of Object.keys(thumbCacheRef.current)) {
         if (!live.has(Number(k))) delete thumbCacheRef.current[Number(k)];
@@ -240,12 +246,18 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     if (standalone && isTauri) emit('dock:unpin-req', { id });
     else removeDockApp(id);
   };
+  const syncHideApp = (exeKey: string) => {
+    if (standalone && isTauri) emit('dock:hide-app-req', { exeKey });
+    else if (!hiddenApps.includes(exeKey)) updateSettings({ hiddenApps: [...hiddenApps, exeKey] });
+  };
 
   // Kelompokkan semua jendela terbuka berdasarkan exe, sambil menjaga urutan slot tetap stabil!
   const { pinned, runningOnly, allByKey } = useMemo(() => {
+    const hiddenSet = new Set(hiddenApps.map((h) => h.toLowerCase()));
     const grouped = new Map<string, OpenWindow[]>();
     for (const w of wins) {
       const k = exeName(w.exe);
+      if (hiddenSet.has(k)) continue;
       const list = grouped.get(k);
       if (list) list.push(w);
       else grouped.set(k, [w]);
@@ -296,7 +308,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     pinnedList.forEach((it) => map.set(it.key, it));
     runningList.forEach((it) => map.set(it.key, it));
     return { pinned: pinnedList, runningOnly: runningList, allByKey: map };
-  }, [apps, wins, icons]);
+  }, [apps, wins, icons, hiddenApps]);
 
   const bindRef = (key: string) => (el: HTMLDivElement | null) => {
     if (el) itemRefs.current.set(key, el);
@@ -598,6 +610,20 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   <span className="md-ctx-txt">Pin ke dock</span>
                 </button>
               ) : null}
+              {!ctxItem.pinId && (
+                <button
+                  className="md-ctx-item"
+                  role="menuitem"
+                  onClick={() => {
+                    syncHideApp(ctxItem.exeKey);
+                    setCtx(null);
+                    void setExpanded(false);
+                  }}
+                >
+                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 10s3-5.5 7.5-5.5S17.5 10 17.5 10s-3 5.5-7.5 5.5S2.5 10 2.5 10z" /><path d="M3 17L17 3" /></svg>
+                  <span className="md-ctx-txt">Sembunyikan dari dock</span>
+                </button>
+              )}
             </div>
 
             {ctxItem.windows.length > 0 && (

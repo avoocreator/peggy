@@ -51,6 +51,7 @@ export interface Settings {
   monitor: number;
   uiScale: number;
   dockScale: number;
+  hiddenApps: string[];
   carryOver: boolean;
   reduceMotion: 'system' | 'on' | 'off';
   lowPower: boolean;
@@ -101,7 +102,7 @@ export function defaultData(): AppData {
       autoDark: { on: false, theme: 'midnight', from: 19, to: 6 },
       shortcuts: { ...DEFAULT_SHORTCUTS },
       sfxVol: 0.8, ambVol: 0.5, muted: false,
-      monitor: 0, uiScale: 1, dockScale: 1, carryOver: true,
+      monitor: 0, uiScale: 1, dockScale: 1, hiddenApps: [], carryOver: true,
       reduceMotion: 'system', lowPower: false,
       clipStyle: 'tape', notifications: true, autostart: false,
       location: null, onboarded: false, captureDest: 'sticky', editLayout: false, hideTaskbar: true,

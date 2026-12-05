@@ -29,9 +29,21 @@ export function DockApp() {
       setMotionPreference(data.settings.reduceMotion);
       applyTheme(effectiveTheme(data.settings, new Date().getHours()), false, data.settings.customScheme);
 
-      cleanups.push(onEvent<{ theme: ThemeId; customScheme: CustomColorScheme | null; dockScale?: number }>('theme:sync', ({ theme, customScheme, dockScale }) => {
+      cleanups.push(onEvent<{ theme: ThemeId; customScheme: CustomColorScheme | null; dockScale?: number; hiddenApps?: string[] }>('theme:sync', ({ theme, customScheme, dockScale, hiddenApps }) => {
         applyTheme(theme, false, customScheme);
-        if (typeof dockScale === 'number') setState((s) => ({ ...s, data: { ...s.data, settings: { ...s.data.settings, dockScale } } }));
+        if (typeof dockScale === 'number' || Array.isArray(hiddenApps)) {
+          setState((s) => ({
+            ...s,
+            data: {
+              ...s.data,
+              settings: {
+                ...s.data.settings,
+                ...(typeof dockScale === 'number' ? { dockScale } : {}),
+                ...(Array.isArray(hiddenApps) ? { hiddenApps } : {}),
+              },
+            },
+          }));
+        }
       }));
       cleanups.push(onEvent<DockAppItem[]>('dock:apps-sync', (apps) => {
         setState((s) => ({ ...s, data: { ...s.data, dock: { apps } } }));
