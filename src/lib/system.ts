@@ -1,0 +1,84 @@
+import { invoke, isTauri } from './tauri';
+
+export interface MonitorInfo { index: number; name: string; width: number; height: number; primary: boolean }
+export const listMonitors = async (): Promise<MonitorInfo[]> => (isTauri ? invoke<MonitorInfo[]>('list_monitors').catch(() => []) : []);
+export const moveToMonitor = (index: number) => (isTauri ? invoke('move_to_monitor', { index }) : Promise.resolve());
+export const openDataDir = () => (isTauri ? invoke('open_data_dir') : Promise.resolve());
+
+export async function setAutostart(on: boolean): Promise<boolean> {
+  if (!isTauri) return on;
+  try {
+    const a = await import('@tauri-apps/plugin-autostart');
+    if (on) await a.enable(); else await a.disable();
+    return await a.isEnabled();
+  } catch { return false; }
+}
+export async function isAutostart(): Promise<boolean> {
+  if (!isTauri) return false;
+  try { return await (await import('@tauri-apps/plugin-autostart')).isEnabled(); } catch { return false; }
+}
+
+export async function exportZip(): Promise<string | null> {
+  if (!isTauri) return null;
+  const { save } = await import('@tauri-apps/plugin-dialog');
+  const p = await save({ defaultPath: 'peg-dock-backup.zip', filters: [{ name: 'Zip', extensions: ['zip'] }] });
+  if (!p) return null;
+  await invoke('export_zip', { dest: p });
+  return p;
+}
+export async function importZip(): Promise<boolean> {
+  if (!isTauri) return false;
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const p = await open({ multiple: false, filters: [{ name: 'Zip', extensions: ['zip'] }] });
+  if (typeof p !== 'string') return false;
+  await invoke('import_zip', { src: p });
+  return true;
+}
+export async function importAudioFile(): Promise<string | null> {
+  if (!isTauri) return null;
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const p = await open({ multiple: false, filters: [{ name: 'Audio', extensions: ['mp3', 'ogg', 'wav', 'flac', 'm4a'] }] });
+  if (typeof p !== 'string') return null;
+  return invoke<string>('import_audio', { path: p });
+}
+export async function relaunchApp(): Promise<void> { if (isTauri) await invoke('restart_app'); else location.reload(); }
+
+// ---------- Peg-Dock: jendela terbuka, status sistem, taskbar ----------
+export interface OpenWindow { id: number; title: string; exe: string; name: string; icon: string | null; active: boolean }
+export interface SysStatus {
+  battery: { percent: number; charging: boolean } | null;
+  volume: { level: number; muted: boolean } | null;
+  wifi: { connected: boolean; ssid: string } | null;
+}
+/** Data tiruan untuk pratinjau di browser (tanpa Tauri). */
+const MOCK_WINDOWS: OpenWindow[] = [
+  { id: 1, title: 'Firefox', exe: 'firefox.exe', name: 'Firefox', icon: null, active: true },
+  { id: 2, title: 'Visual Studio Code', exe: 'Code.exe', name: 'VS Code', icon: null, active: false },
+  { id: 3, title: 'File Explorer', exe: 'explorer.exe', name: 'Explorer', icon: null, active: false },
+];
+export const listWindows = async (): Promise<OpenWindow[]> => (isTauri ? invoke<OpenWindow[]>('list_windows').catch(() => []) : MOCK_WINDOWS);
+export const activateWindow = (id: number) => (isTauri ? invoke('activate_window', { id }).catch(() => {}) : Promise.resolve());
+export const closeWindow = (id: number) => (isTauri ? invoke('close_window', { id }).catch(() => {}) : Promise.resolve());
+export const launchApp = (path: string) => (isTauri ? invoke('launch_app', { path }) : Promise.resolve());
+export const appIcon = async (path: string): Promise<string | null> => (isTauri ? invoke<string | null>('app_icon', { path }).catch(() => null) : null);
+let mockVol = { level: 0.6, muted: false };
+export const getStatus = async (): Promise<SysStatus> => (isTauri
+  ? invoke<SysStatus>('get_status').catch(() => ({ battery: null, volume: null, wifi: null }))
+  : { battery: { percent: 82, charging: false }, volume: mockVol, wifi: { connected: true, ssid: 'Rumah' } });
+export const setVolume = (level: number, muted: boolean) => { mockVol = { level, muted }; return isTauri ? invoke('set_volume', { level, muted }).catch(() => {}) : Promise.resolve(); };
+export const setTaskbarHidden = (hidden: boolean) => (isTauri ? invoke('set_taskbar_hidden', { hidden }).catch(() => {}) : Promise.resolve());
+
+// ---------- Tahap 2: media, monitor sistem, clipboard, tombol cepat ----------
+export interface MediaInfo { title: string; artist: string; app: string; playing: boolean }
+export const getMedia = async (): Promise<MediaInfo | null> => (isTauri ? invoke<MediaInfo | null>('media_info').catch(() => null) : { title: 'Lagu contoh', artist: 'Penyanyi', app: 'Spotify', playing: true });
+export const mediaCmd = (cmd: 'play_pause' | 'next' | 'prev') => (isTauri ? invoke('media_cmd', { cmd }).catch(() => {}) : Promise.resolve());
+export interface SysMon { cpu: number; ram: number }
+let mockT = 0;
+export const getSysmon = async (): Promise<SysMon | null> => (isTauri ? invoke<SysMon>('get_sysmon').catch(() => null) : { cpu: 25 + Math.round(Math.sin(mockT++ / 2) * 15 + 15), ram: 58 });
+export interface QuickState { dark: boolean | null; dnd: boolean | null }
+let mockQ: QuickState = { dark: false, dnd: false };
+export const quickState = async (): Promise<QuickState> => (isTauri ? invoke<QuickState>('quick_state').catch(() => ({ dark: null, dnd: null })) : mockQ);
+export const quickToggle = async (name: 'dark' | 'dnd' | 'screenshot' | 'lock', on?: boolean): Promise<QuickState> => {
+  if (!isTauri) { if (name === 'dark') mockQ = { ...mockQ, dark: !!on }; if (name === 'dnd') mockQ = { ...mockQ, dnd: !!on }; return mockQ; }
+  return invoke<QuickState>('quick_toggle', { name, on }).catch(() => ({ dark: null, dnd: null }));
+};

@@ -1,0 +1,105 @@
+{
+ "id": "capy",
+ "size": 48,
+ "anims": {
+  "idle": {
+   "row": 0,
+   "frames": 6,
+   "fps": 5
+  },
+  "focus": {
+   "row": 1,
+   "frames": 4,
+   "fps": 6
+  },
+  "rest": {
+   "row": 2,
+   "frames": 6,
+   "fps": 9
+  },
+  "sleep": {
+   "row": 3,
+   "frames": 4,
+   "fps": 3
+  },
+  "happy": {
+   "row": 4,
+   "frames": 6,
+   "fps": 10
+  },
+  "click": {
+   "row": 5,
+   "frames": 4,
+   "fps": 9
+  },
+  "walk": {
+   "row": 6,
+   "frames": 6,
+   "fps": 10
+  }
+ },
+ "headDy": {
+  "idle": [
+   0,
+   0,
+   0,
+   1,
+   1,
+   0
+  ],
+  "focus": [
+   1,
+   1,
+   1,
+   1
+  ],
+  "rest": [
+   0,
+   -3,
+   -5,
+   -3,
+   0,
+   1
+  ],
+  "sleep": [
+   4,
+   4,
+   5,
+   5
+  ],
+  "happy": [
+   0,
+   -4,
+   -7,
+   -5,
+   -1,
+   1
+  ],
+  "click": [
+   0,
+   -2,
+   -1,
+   0
+  ],
+  "walk": [
+   0,
+   -2,
+   -1,
+   0,
+   -2,
+   -1
+  ]
+ },
+ "name": "Capybara Mini",
+ "accessories": [
+  "party",
+  "crown",
+  "beanie",
+  "flower",
+  "glasses",
+  "sunglasses",
+  "scarf",
+  "bowtie",
+  "headphones"
+ ]
+}

@@ -1,0 +1,82 @@
+mod calendar;
+mod desk;
+mod export;
+mod extra;
+mod files;
+mod photos;
+mod storage;
+mod tray;
+mod window;
+
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
+    app.restart()
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        // Satu instance saja: instance kedua menampilkan papan yang sudah berjalan.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            window::show_board(app);
+        }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            storage::init(&handle)?;
+            window::setup(&handle)?;
+            tray::setup(&handle)?;
+            Ok(())
+        })
+        .on_window_event(|win, event| window::on_window_event(win, event))
+        .invoke_handler(tauri::generate_handler![
+            storage::load_state,
+            storage::save_state,
+            storage::read_cache,
+            storage::write_cache,
+            storage::read_app_file,
+            storage::import_audio,
+            storage::export_text,
+            storage::open_data_dir,
+            files::check_paths,
+            files::path_kind,
+            files::open_pin,
+            files::reveal_pin,
+            photos::import_photo,
+            calendar::fetch_ical,
+            export::export_zip,
+            export::import_zip,
+            window::toggle_board,
+            window::show_capture,
+            window::hide_capture,
+            window::list_monitors,
+            window::move_to_monitor,
+            restart_app,
+            desk::list_windows,
+            desk::activate_window,
+            desk::close_window,
+            desk::app_icon,
+            desk::get_status,
+            desk::set_volume,
+            desk::set_taskbar_hidden,
+            desk::launch_app,
+            extra::media_info,
+            extra::media_cmd,
+            extra::get_sysmon,
+            extra::quick_state,
+            extra::quick_toggle,
+        ])
+        .build(tauri::generate_context!())
+        .expect("gagal membangun Peg-Dock")
+        .run(|_app, event| {
+            // Kembalikan taskbar Windows seperti semula saat keluar.
+            if let tauri::RunEvent::Exit = event { desk::restore_taskbar(); }
+        });
+}
