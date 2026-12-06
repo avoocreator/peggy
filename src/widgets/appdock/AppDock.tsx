@@ -170,11 +170,14 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const previewOpenRef = useRef(false);
   previewOpenRef.current = Boolean(preview);
 
-  const setExpanded = async (next: boolean) => {
-    if (!standalone || expandedRef.current === next) return;
-    expandedRef.current = next;
-    await dockSetExpanded(next);
-  };
+  const anyPopupOpen = Boolean(preview || ctx || flyout);
+  useEffect(() => {
+    if (!standalone) return;
+    if (expandedRef.current !== anyPopupOpen) {
+      expandedRef.current = anyPopupOpen;
+      void dockSetExpanded(anyPopupOpen);
+    }
+  }, [anyPopupOpen, standalone]);
 
   // Notifikasi
   useEffect(() => {
@@ -254,9 +257,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     };
   }, [ctx, flyout]);
 
-  useEffect(() => {
-    if (!preview && !ctx && !flyout) void setExpanded(false);
-  }, [preview, ctx, flyout]);
+
 
   useEffect(() => () => {
     cancelAnimationFrame(rafRef.current);
@@ -390,7 +391,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       const winsSlice = it.windows.slice(0, 4);
       const halfW = Math.min(480, winsSlice.length * 124);
       const x = anchorX(el, halfW);
-      await setExpanded(true);
 
       const cached: Record<number, string | null> = {};
       let allCached = true;
@@ -421,7 +421,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => {
       setPreview(null);
-      if (!ctx) void setExpanded(false);
     }, 320);
   };
 
@@ -434,7 +433,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     if (it.windows.length === 1) {
       activateWindow(it.windows[0].id);
       setPreview(null);
-      void setExpanded(false);
     } else if (it.windows.length > 1) {
       const activeIdx = it.windows.findIndex((w) => w.active);
       if (preview?.itemKey === it.key) {
@@ -448,14 +446,14 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     }
   };
 
-  const handleContext = async (e: React.MouseEvent, it: Item, el: HTMLDivElement | null) => {
+  const handleContext = (e: React.MouseEvent, it: Item, el: HTMLDivElement | null) => {
     e.preventDefault();
     e.stopPropagation();
     window.clearTimeout(hoverTimer.current);
     window.clearTimeout(closeTimer.current);
     setPreview(null);
+    setFlyout(null);
     sfx('click');
-    await setExpanded(true);
     setCtx({ itemKey: it.key, x: anchorX(el, 118) });
   };
 
@@ -485,7 +483,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     setWifiBusy(false);
   };
 
-  const toggleFlyout = async (kind: 'wifi' | 'audio' | 'notify') => {
+  const toggleFlyout = (kind: 'wifi' | 'audio' | 'notify') => {
     sfx('click');
     setCtx(null);
     setPreview(null);
@@ -495,7 +493,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       setPwVal('');
       return;
     }
-    await setExpanded(true);
     setFlyout(kind);
     if (kind === 'wifi') void refreshWifi();
     else if (kind === 'audio') getStatus().then(setStatus);
@@ -583,7 +580,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('pop');
                     activateWindow(w.id);
                     setPreview(null);
-                    void setExpanded(false);
                   }}
                 >
                   <i className="md-prev-pin" aria-hidden="true" />
@@ -603,7 +599,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                           void closeWindow(w.id).then((err) => { if (err) toast(err); });
                           if (previewItem.windows.length <= 1) {
                             setPreview(null);
-                            void setExpanded(false);
                           }
                         }}
                       >✕</button>
@@ -646,7 +641,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                       sfx('pop');
                       activateWindow(w.id);
                       setCtx(null);
-                      void setExpanded(false);
                     }}
                   >
                     <span className="md-ctx-dot" />
@@ -665,7 +659,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('pop');
                     launchExe(ctxItem.path!).catch(() => toast('Tidak bisa membuka jendela baru.'));
                     setCtx(null);
-                    void setExpanded(false);
                   }}
                 >
                   <span>＋</span>
@@ -679,7 +672,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   onClick={() => {
                     syncUnpin(ctxItem.pinId!);
                     setCtx(null);
-                    void setExpanded(false);
                   }}
                 >
                   <span>⌫</span>
@@ -692,7 +684,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   onClick={() => {
                     syncPin(ctxItem.path!, ctxItem.label);
                     setCtx(null);
-                    void setExpanded(false);
                   }}
                 >
                   <span>📌</span>
@@ -706,7 +697,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   onClick={() => {
                     syncHideApp(ctxItem.exeKey);
                     setCtx(null);
-                    void setExpanded(false);
                   }}
                 >
                   <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 10s3-5.5 7.5-5.5S17.5 10 17.5 10s-3 5.5-7.5 5.5S2.5 10 2.5 10z" /><path d="M3 17L17 3" /></svg>
@@ -724,7 +714,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('paper-crumple', { gain: .6 });
                     ctxItem.windows.forEach((w) => { void closeWindow(w.id).then((err) => { if (err) toast(err); }); });
                     setCtx(null);
-                    void setExpanded(false);
                   }}
                 >
                   <span>✕</span>
@@ -737,7 +726,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                     sfx('paper-crumple', { gain: .8 });
                     void killWindowProcess(ctxItem.windows[0].id).then((err) => { if (err) toast(err); });
                     setCtx(null);
-                    void setExpanded(false);
                   }}
                 >
                   <span>⊘</span>
@@ -944,7 +932,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
           )}
           <button
             className={`md-clock ${flyout === 'notify' ? 'on' : ''}`}
-            onClick={() => void toggleFlyout('notify')}
+            onClick={() => toggleFlyout('notify')}
             title={`${now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} — klik untuk Pusat Notifikasi`}
             aria-label="Jam dan Pusat Notifikasi"
             aria-expanded={flyout === 'notify'}
