@@ -75,6 +75,17 @@ export const getStatus = async (): Promise<SysStatus> => (isTauri
 export const setVolume = (level: number, muted: boolean) => { mockVol = { level, muted }; return isTauri ? invoke('set_volume', { level, muted }).catch(() => {}) : Promise.resolve(); };
 export const setTaskbarHidden = (hidden: boolean) => (isTauri ? invoke('set_taskbar_hidden', { hidden }).catch(() => {}) : Promise.resolve());
 
+export interface WifiNetwork { ssid: string; signal: number; secured: boolean; connected: boolean; saved: boolean }
+const MOCK_WIFI: WifiNetwork[] = [
+  { ssid: 'Rumah', signal: 92, secured: true, connected: true, saved: true },
+  { ssid: 'Kafe-5G', signal: 74, secured: true, connected: false, saved: true },
+  { ssid: 'Guest-Free', signal: 48, secured: false, connected: false, saved: false },
+];
+export const listWifiNetworks = async (): Promise<WifiNetwork[]> => (isTauri ? invoke<WifiNetwork[]>('list_wifi_networks').catch(() => []) : MOCK_WIFI);
+export const connectWifi = (ssid: string, password?: string): Promise<string> => (isTauri ? invoke<string>('connect_wifi', { ssid, password: password || null }) : Promise.resolve(`Tersambung ke ${ssid}`));
+export const disconnectWifi = (): Promise<void> => (isTauri ? invoke<void>('disconnect_wifi').catch(() => {}) : Promise.resolve());
+export const openWindowsSettings = (uri: string) => (isTauri ? invoke('open_windows_settings', { uri }).catch(() => {}) : Promise.resolve());
+
 // Media
 export interface MediaInfo { title: string; artist: string; app: string; playing: boolean }
 export const getMedia = async (): Promise<MediaInfo | null> => (isTauri ? invoke<MediaInfo | null>('media_info').catch(() => null) : { title: 'Lagu contoh', artist: 'Penyanyi', app: 'Spotify', playing: true });

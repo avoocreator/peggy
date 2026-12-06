@@ -4,7 +4,8 @@ import { addDockApp, removeDockApp, updateSettings, toast } from '../../store/ac
 import {
   listWindows, activateWindow, closeWindow, killWindowProcess, launchApp, launchExe,
   appIcon, windowPreview, openStartMenu, openSearch, toggleBoard, dockSetExpanded,
-  getStatus, setVolume, OpenWindow, SysStatus,
+  getStatus, setVolume, listWifiNetworks, connectWifi, disconnectWifi, openWindowsSettings,
+  OpenWindow, SysStatus, WifiNetwork,
 } from '../../lib/system';
 import { pickPath } from '../../lib/files';
 import { emit, isTauri } from '../../lib/tauri';
@@ -77,6 +78,13 @@ const BatterySvg = ({ percent, charging }: { percent: number; charging: boolean 
   );
 };
 
+const LockSvg = () => (
+  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="7" width="10" height="7" rx="1.8" />
+    <path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" />
+  </svg>
+);
+
 function DockTile({
   it,
   setRef,
@@ -143,6 +151,13 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
 
   const [ctx, setCtx] = useState<{ itemKey: string; x: number } | null>(null);
 
+  const [flyout, setFlyout] = useState<'wifi' | 'audio' | null>(null);
+  const [wifiList, setWifiList] = useState<WifiNetwork[]>([]);
+  const [wifiBusy, setWifiBusy] = useState(false);
+  const [wifiMsg, setWifiMsg] = useState<string | null>(null);
+  const [pwSsid, setPwSsid] = useState<string | null>(null);
+  const [pwVal, setPwVal] = useState('');
+
   const hoverTimer = useRef(0);
   const closeTimer = useRef(0);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -202,17 +217,22 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   }, [apps, icons]);
 
   useEffect(() => {
-    if (!ctx) return;
+    if (!ctx && !flyout) return;
     const onDown = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement).closest('.md-ctx')) {
-        setCtx(null);
-        if (!preview) void setExpanded(false);
+      const tg = e.target as HTMLElement;
+      if (ctx && !tg.closest('.md-ctx')) setCtx(null);
+      if (flyout && !tg.closest('.md-flyout, .md-stat')) {
+        setFlyout(null);
+        setPwSsid(null);
+        setPwVal('');
       }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCtx(null);
-        if (!preview) void setExpanded(false);
+        setFlyout(null);
+        setPwSsid(null);
+        setPwVal('');
       }
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -221,7 +241,11 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
     };
-  }, [ctx, preview, standalone]);
+  }, [ctx, flyout]);
+
+  useEffect(() => {
+    if (!preview && !ctx && !flyout) void setExpanded(false);
+  }, [preview, ctx, flyout]);
 
   useEffect(() => () => {
     cancelAnimationFrame(rafRef.current);
@@ -343,7 +367,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   };
 
   const openPreview = (it: Item, el: HTMLDivElement | null) => {
-    if (ctx) return;
+    if (ctx || flyout) return;
     window.clearTimeout(closeTimer.current);
     window.clearTimeout(hoverTimer.current);
     if (!it.windows.length) {
@@ -433,7 +457,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const onLeave = () => {
     cancelAnimationFrame(rafRef.current);
     applyMagnify(null);
-    if (!ctx) closePreviewSoon();
+    if (!ctx && !flyout) closePreviewSoon();
   };
 
   const add = async () => {
@@ -442,12 +466,74 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     if (p) syncPin(p, baseName(p));
   };
 
+  const refreshWifi = async () => {
+    setWifiBusy(true);
+    setWifiMsg(null);
+    const list = await listWifiNetworks();
+    setWifiList(list);
+    setWifiBusy(false);
+  };
+
+  const toggleFlyout = async (kind: 'wifi' | 'audio') => {
+    sfx('click');
+    setCtx(null);
+    setPreview(null);
+    if (flyout === kind) {
+      setFlyout(null);
+      setPwSsid(null);
+      setPwVal('');
+      return;
+    }
+    await setExpanded(true);
+    setFlyout(kind);
+    if (kind === 'wifi') void refreshWifi();
+    else getStatus().then(setStatus);
+  };
+
   const toggleMute = () => {
     if (!status.volume) return;
     sfx('click');
     const nextMuted = !status.volume.muted;
     setStatus((st) => (st.volume ? { ...st, volume: { ...st.volume, muted: nextMuted } } : st));
     setVolume(status.volume.level, nextMuted);
+  };
+
+  const changeVol = (pct: number) => {
+    const level = Math.max(0, Math.min(1, pct / 100));
+    const muted = level === 0;
+    setStatus((st) => ({ ...st, volume: { level, muted } }));
+    setVolume(level, muted);
+  };
+
+  const doConnectWifi = async (net: WifiNetwork, password?: string) => {
+    if (!net.saved && net.secured && !password) {
+      setPwSsid(net.ssid);
+      setPwVal('');
+      setWifiMsg(null);
+      return;
+    }
+    setWifiBusy(true);
+    setWifiMsg(null);
+    try {
+      const msg = await connectWifi(net.ssid, password);
+      setWifiMsg(msg);
+      setPwSsid(null);
+      setPwVal('');
+      sfx('unlock');
+      window.setTimeout(() => { getStatus().then(setStatus); void refreshWifi(); }, 1400);
+    } catch (err) {
+      setWifiMsg(String(err));
+      sfx('error');
+    } finally {
+      setWifiBusy(false);
+    }
+  };
+
+  const doDisconnectWifi = async () => {
+    sfx('paper-peel');
+    await disconnectWifi();
+    setWifiMsg('Wi-Fi diputus.');
+    window.setTimeout(() => { getStatus().then(setStatus); void refreshWifi(); }, 700);
   };
 
   const previewItem = preview ? allByKey.get(preview.itemKey) ?? null : null;
@@ -696,18 +782,121 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
 
         <i className="md-sep" aria-hidden="true" />
 
+        {/* Flyout */}
+        {flyout === 'wifi' && (
+          <div className="md-flyout md-wifi-flyout" role="dialog" aria-label="Pengaturan Wi-Fi">
+            <i className="md-prev-pin" aria-hidden="true" />
+            <div className="md-fly-head">
+              <b>Wi-Fi</b>
+              <div className="md-fly-acts">
+                <button className="md-fly-mini" onClick={() => void refreshWifi()} disabled={wifiBusy} title="Pindai ulang">↻</button>
+                {status.wifi?.connected && (
+                  <button className="md-fly-mini" onClick={() => void doDisconnectWifi()} title="Putuskan Wi-Fi">Putus</button>
+                )}
+              </div>
+            </div>
+            {wifiMsg && <div className="md-fly-msg">{wifiMsg}</div>}
+            <div className="md-wifi-list">
+              {wifiBusy && wifiList.length === 0 && <div className="md-fly-empty">Memindai jaringan…</div>}
+              {!wifiBusy && wifiList.length === 0 && <div className="md-fly-empty">Tidak ada jaringan Wi-Fi terdeteksi.</div>}
+              {wifiList.map((net) => (
+                <div key={net.ssid} className={`md-wifi-item ${net.connected ? 'on' : ''}`}>
+                  <button className="md-wifi-row" onClick={() => (net.connected ? void doDisconnectWifi() : void doConnectWifi(net))}>
+                    <WifiSvg on={net.signal > 0} />
+                    <span className="md-wifi-ssid" title={net.ssid}>{net.ssid}</span>
+                    {net.secured && <LockSvg />}
+                    <span className="md-wifi-sig mono">{net.signal}%</span>
+                    <span className={`md-wifi-pill ${net.connected ? 'on' : ''}`}>
+                      {net.connected ? 'Aktif' : net.saved ? 'Sambung' : 'Pilih'}
+                    </span>
+                  </button>
+                  {pwSsid === net.ssid && (
+                    <div className="md-wifi-pw">
+                      <input
+                        type="password"
+                        autoFocus
+                        placeholder="Kata sandi Wi-Fi…"
+                        value={pwVal}
+                        onChange={(e) => setPwVal(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && pwVal && void doConnectWifi(net, pwVal)}
+                      />
+                      <button className="btn accent sm" disabled={!pwVal || wifiBusy} onClick={() => void doConnectWifi(net, pwVal)}>OK</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="md-fly-foot">
+              <button className="md-fly-link" onClick={() => { sfx('click'); openWindowsSettings('ms-settings:network-wifi'); setFlyout(null); }}>
+                Pengaturan Wi-Fi Windows ↗
+              </button>
+            </div>
+          </div>
+        )}
+
+        {flyout === 'audio' && (
+          <div className="md-flyout md-audio-flyout" role="dialog" aria-label="Pengaturan Audio">
+            <i className="md-prev-pin" aria-hidden="true" />
+            <div className="md-fly-head">
+              <b>Audio &amp; Volume</b>
+              <span className="md-vol-num mono">{status.volume?.muted ? '0%' : `${Math.round((status.volume?.level ?? 0) * 100)}%`}</span>
+            </div>
+            <div className="md-vol-row">
+              <button className={`md-vol-mute ${status.volume?.muted ? 'on' : ''}`} onClick={toggleMute} title={status.volume?.muted ? 'Nyalakan suara' : 'Bisukan suara'}>
+                <VolumeSvg level={status.volume?.level ?? 0} muted={!!status.volume?.muted} />
+              </button>
+              <input
+                className="md-vol-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={status.volume?.muted ? 0 : Math.round((status.volume?.level ?? 0) * 100)}
+                onChange={(e) => changeVol(Number(e.target.value))}
+                aria-label="Volume utama"
+              />
+            </div>
+            <div className="md-vol-presets">
+              {[0, 25, 50, 75, 100].map((v) => {
+                const cur = status.volume?.muted ? 0 : Math.round((status.volume?.level ?? 0) * 100);
+                return (
+                  <button key={v} className={`md-vol-chip mono ${Math.abs(cur - v) <= 2 ? 'on' : ''}`} onClick={() => { sfx('tick'); changeVol(v); }}>
+                    {v}%
+                  </button>
+                );
+              })}
+            </div>
+            <div className="md-fly-foot">
+              <button className="md-fly-link" onClick={() => { sfx('click'); openWindowsSettings('ms-settings:apps-volume'); setFlyout(null); }}>
+                Volume Mixer ↗
+              </button>
+              <button className="md-fly-link" onClick={() => { sfx('click'); openWindowsSettings('ms-settings:sound'); setFlyout(null); }}>
+                Output Suara ↗
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Tray */}
         <div className="md-tray-right">
-          {status.wifi && (
-            <span className="md-stat" title={status.wifi.connected ? `Wi-Fi: ${status.wifi.ssid}` : 'Wi-Fi terputus'}>
-              <WifiSvg on={status.wifi.connected} />
-            </span>
-          )}
-          {status.volume && (
-            <button className="md-stat" onClick={toggleMute} title={status.volume.muted ? 'Suara dibisukan (klik untuk nyalakan)' : `Volume ${Math.round(status.volume.level * 100)}%`}>
-              <VolumeSvg level={status.volume.level} muted={status.volume.muted} />
-            </button>
-          )}
+          <button
+            className={`md-stat ${flyout === 'wifi' ? 'on' : ''}`}
+            onClick={() => void toggleFlyout('wifi')}
+            title={status.wifi?.connected ? `Wi-Fi: ${status.wifi.ssid} (klik untuk kelola)` : 'Wi-Fi (klik untuk kelola)'}
+            aria-label="Wi-Fi"
+            aria-expanded={flyout === 'wifi'}
+          >
+            <WifiSvg on={!!status.wifi?.connected} />
+          </button>
+          <button
+            className={`md-stat ${flyout === 'audio' ? 'on' : ''}`}
+            onClick={() => void toggleFlyout('audio')}
+            title={status.volume?.muted ? 'Suara dibisukan (klik untuk atur volume)' : `Volume ${Math.round((status.volume?.level ?? 0) * 100)}% (klik untuk atur)`}
+            aria-label="Audio dan Volume"
+            aria-expanded={flyout === 'audio'}
+          >
+            <VolumeSvg level={status.volume?.level ?? 0.5} muted={!!status.volume?.muted} />
+          </button>
           {status.battery && (
             <span className="md-stat mono" title={status.battery.charging ? `Mengisi daya (${status.battery.percent}%)` : `Baterai ${status.battery.percent}%`}>
               <BatterySvg percent={status.battery.percent} charging={status.battery.charging} />

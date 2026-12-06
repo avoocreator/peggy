@@ -13,6 +13,8 @@ pub struct Volume { level: f32, muted: bool }
 pub struct Wifi { connected: bool, ssid: String }
 #[derive(Serialize, Default)]
 pub struct Status { battery: Option<Battery>, volume: Option<Volume>, wifi: Option<Wifi> }
+#[derive(Serialize, Clone)]
+pub struct WifiNetwork { pub ssid: String, pub signal: u32, pub secured: bool, pub connected: bool, pub saved: bool }
 
 fn base_name(path: &str) -> String {
     let f = path.rsplit(['\\', '/']).next().unwrap_or(path);
@@ -46,6 +48,24 @@ pub async fn set_volume(level: f32, muted: bool) {
     let _ = tauri::async_runtime::spawn_blocking(move || imp::set_volume(level.clamp(0.0, 1.0), muted)).await;
 }
 #[tauri::command]
+pub async fn list_wifi_networks() -> Vec<WifiNetwork> {
+    tauri::async_runtime::spawn_blocking(imp::list_wifi_networks).await.unwrap_or_default()
+}
+#[tauri::command]
+pub async fn connect_wifi(ssid: String, password: Option<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || imp::connect_wifi(&ssid, password.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn disconnect_wifi() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(imp::disconnect_wifi)
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub fn open_windows_settings(uri: String) { imp::open_windows_settings(&uri) }
+#[tauri::command]
 pub fn set_taskbar_hidden(hidden: bool) { imp::taskbar_hidden(hidden) }
 pub fn restore_taskbar() { imp::restore_taskbar() }
 pub fn enforce_taskbar_hidden() { imp::enforce_taskbar_hidden() }
@@ -74,6 +94,7 @@ mod imp {
     use base64::Engine;
     use std::collections::{HashMap, HashSet};
     use std::ffi::c_void;
+    use std::os::windows::process::CommandExt;
     use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::sync::Mutex;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -100,6 +121,7 @@ mod imp {
     const VK_LWIN: u8 = 0x5B;
     const VK_S: u8 = 0x53;
     const KEYEVENTF_KEYUP: u32 = 0x0002;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     static ICONS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
     static THUMB_CACHE: Mutex<Option<HashMap<isize, String>>> = Mutex::new(None);
@@ -433,6 +455,17 @@ mod imp {
         });
     }
 
+    pub fn open_windows_settings(uri: &str) {
+        if !uri.starts_with("ms-settings:") { return; }
+        let u = uri.to_string();
+        std::thread::spawn(move || {
+            let _ = std::process::Command::new("cmd")
+                .args(["/C", "start", "", &u])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn();
+        });
+    }
+
     pub fn icon(path: &str) -> Option<String> {
         let key = path.to_lowercase();
         if let Some(m) = ICONS.lock().ok()?.as_ref() { if let Some(v) = m.get(&key) { return v.clone(); } }
@@ -515,16 +548,158 @@ mod imp {
     }
 
     fn wifi() -> Option<Wifi> {
-        use std::os::windows::process::CommandExt;
-        let out = std::process::Command::new("netsh").args(["wlan", "show", "interfaces"]).creation_flags(0x0800_0000).output().ok()?;
+        let out = std::process::Command::new("netsh").args(["wlan", "show", "interfaces"]).creation_flags(CREATE_NO_WINDOW).output().ok()?;
         let text = String::from_utf8_lossy(&out.stdout).to_string();
         if text.trim().is_empty() { return None; }
         let ssid = text.lines().filter_map(|l| { let (k, v) = l.split_once(':')?; (k.trim() == "SSID").then(|| v.trim().to_string()) }).find(|s| !s.is_empty());
         match ssid {
             Some(s) => Some(Wifi { connected: true, ssid: s }),
-            None if text.contains("Name") || text.contains("GUID") => Some(Wifi { connected: false, ssid: String::new() }),
+            None if text.contains("Name") || text.contains("Nama") || text.contains("GUID") => Some(Wifi { connected: false, ssid: String::new() }),
             None => None,
         }
+    }
+
+    fn saved_wifi_profiles() -> HashSet<String> {
+        let mut set = HashSet::new();
+        let Ok(out) = std::process::Command::new("netsh")
+            .args(["wlan", "show", "profiles"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output() else { return set; };
+        let text = String::from_utf8_lossy(&out.stdout);
+        for line in text.lines() {
+            if let Some((k, v)) = line.split_once(':') {
+                let kl = k.to_lowercase();
+                if (kl.contains("profile") || kl.contains("profil")) && !v.trim().is_empty() {
+                    set.insert(v.trim().to_string());
+                }
+            }
+        }
+        set
+    }
+
+    pub fn list_wifi_networks() -> Vec<WifiNetwork> {
+        let cur_ssid = wifi().filter(|w| w.connected).map(|w| w.ssid).unwrap_or_default();
+        let saved = saved_wifi_profiles();
+        let Ok(out) = std::process::Command::new("netsh")
+            .args(["wlan", "show", "networks", "mode=bssid"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output() else { return vec![]; };
+        let text = String::from_utf8_lossy(&out.stdout);
+
+        let mut map: HashMap<String, WifiNetwork> = HashMap::new();
+        let mut active_ssid: Option<String> = None;
+        let mut active_secured = true;
+
+        for line in text.lines() {
+            let Some((k_raw, v_raw)) = line.split_once(':') else { continue };
+            let k = k_raw.trim();
+            let v = v_raw.trim();
+            let kl = k.to_lowercase();
+
+            if kl.starts_with("ssid ") && !kl.starts_with("bssid") {
+                if v.is_empty() {
+                    active_ssid = None;
+                } else {
+                    active_ssid = Some(v.to_string());
+                    active_secured = true;
+                    map.entry(v.to_string()).or_insert_with(|| WifiNetwork {
+                        ssid: v.to_string(),
+                        signal: 0,
+                        secured: true,
+                        connected: v == cur_ssid,
+                        saved: saved.contains(v),
+                    });
+                }
+            } else if kl.starts_with("authentication") || kl.starts_with("autentikasi") {
+                let vl = v.to_lowercase();
+                active_secured = !(vl.contains("open") || vl.contains("terbuka"));
+                if let Some(ref s) = active_ssid {
+                    if let Some(entry) = map.get_mut(s) {
+                        entry.secured = active_secured;
+                    }
+                }
+            } else if kl.starts_with("signal") || kl.starts_with("sinyal") {
+                let pct = v.trim_end_matches('%').trim().parse::<u32>().unwrap_or(0);
+                if let Some(ref s) = active_ssid {
+                    if let Some(entry) = map.get_mut(s) {
+                        if pct > entry.signal { entry.signal = pct; }
+                    }
+                }
+            }
+        }
+
+        if !cur_ssid.is_empty() && !map.contains_key(&cur_ssid) {
+            map.insert(cur_ssid.clone(), WifiNetwork {
+                ssid: cur_ssid.clone(),
+                signal: 100,
+                secured: true,
+                connected: true,
+                saved: saved.contains(&cur_ssid),
+            });
+        }
+
+        let mut list: Vec<WifiNetwork> = map.into_values().collect();
+        list.sort_by(|a, b| b.connected.cmp(&a.connected).then(b.saved.cmp(&a.saved)).then(b.signal.cmp(&a.signal)));
+        list
+    }
+
+    fn xml_escape(s: &str) -> String {
+        s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace(''', "&apos;")
+    }
+
+    pub fn connect_wifi(ssid: &str, password: Option<&str>) -> Result<String, String> {
+        let clean_ssid = ssid.trim();
+        if clean_ssid.is_empty() { return Err("SSID kosong".into()); }
+
+        if let Some(pw) = password.filter(|p| !p.is_empty()) {
+            let ssid_esc = xml_escape(clean_ssid);
+            let pw_esc = xml_escape(pw);
+            let xml = format!(
+                r#"<?xml version="1.0"?>
+<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
+  <name>{ssid_esc}</name>
+  <SSIDConfig><SSID><name>{ssid_esc}</name></SSID></SSIDConfig>
+  <connectionType>ESS</connectionType>
+  <connectionMode>auto</connectionMode>
+  <MSM><security>
+    <authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption>
+    <sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>{pw_esc}</keyMaterial></sharedKey>
+  </security></MSM>
+</WLANProfile>"#
+            );
+            let tmp = std::env::temp_dir().join(format!("pegdock_wlan_{}.xml", now_ms()));
+            std::fs::write(&tmp, xml).map_err(|e| e.to_string())?;
+            let add_out = std::process::Command::new("netsh")
+                .args(["wlan", "add", "profile", &format!("filename={}", tmp.display()), "user=current"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            let _ = std::fs::remove_file(&tmp);
+            let add_out = add_out.map_err(|e| e.to_string())?;
+            if !add_out.status.success() {
+                return Err(String::from_utf8_lossy(&add_out.stdout).trim().to_string());
+            }
+        }
+
+        let out = std::process::Command::new("netsh")
+            .args(["wlan", "connect", &format!("name={clean_ssid}")])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(format!("Menyambungkan ke {clean_ssid}…"))
+        } else {
+            let msg = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            Err(if msg.is_empty() { "Gagal menyambungkan Wi-Fi.".into() } else { msg })
+        }
+    }
+
+    pub fn disconnect_wifi() -> Result<(), String> {
+        let out = std::process::Command::new("netsh")
+            .args(["wlan", "disconnect"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() { Ok(()) } else { Err("Gagal memutus Wi-Fi.".into()) }
     }
 
     unsafe fn set_tray_windows_visible(show: bool) {
@@ -588,12 +763,16 @@ mod imp {
     pub fn window_preview(_: isize) -> Option<String> { None }
     pub fn open_start_menu() {}
     pub fn open_search() {}
+    pub fn open_windows_settings(_: &str) {}
     pub fn status() -> Status {
         let cap = std::fs::read_to_string("/sys/class/power_supply/BAT0/capacity").ok().and_then(|s| s.trim().parse::<u32>().ok());
         let charging = std::fs::read_to_string("/sys/class/power_supply/BAT0/status").map(|s| s.trim() == "Charging").unwrap_or(false);
         Status { battery: cap.map(|percent| Battery { percent, charging }), volume: None, wifi: None }
     }
     pub fn set_volume(_: f32, _: bool) {}
+    pub fn list_wifi_networks() -> Vec<WifiNetwork> { vec![] }
+    pub fn connect_wifi(_: &str, _: Option<&str>) -> Result<String, String> { Err("Hanya tersedia di Windows".into()) }
+    pub fn disconnect_wifi() -> Result<(), String> { Ok(()) }
     pub fn taskbar_hidden(_: bool) {}
     pub fn enforce_taskbar_hidden() {}
     pub fn restore_taskbar() {}

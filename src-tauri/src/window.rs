@@ -11,7 +11,7 @@ const DOCK: &str = "dock";
 const CAPTURE: &str = "capture";
 
 const DOCK_COMPACT_H: i32 = 104;
-const DOCK_WINDOW_H: i32 = 310;
+const DOCK_WINDOW_H: i32 = 380;
 
 static FRONT: AtomicBool = AtomicBool::new(false);
 static HIDDEN: AtomicBool = AtomicBool::new(false);

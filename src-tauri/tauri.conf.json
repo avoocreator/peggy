@@ -43,9 +43,9 @@
         "minimizable": false,
         "shadow": false,
         "width": 1160,
-        "height": 310,
+        "height": 380,
         "x": 220,
-        "y": 590,
+        "y": 520,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
       },
       {
