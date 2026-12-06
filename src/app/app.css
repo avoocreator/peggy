@@ -642,3 +642,14 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .md-fly-foot { display: flex; gap: 6px; padding-top: 6px; border-top: 2px dashed color-mix(in srgb, var(--line) 24%, transparent); }
 .md-fly-link { flex: 1; border: 1.5px solid var(--line); border-radius: 9px; background: var(--paper-2); color: var(--text); font-size: 11px; font-weight: 700; padding: 5px 8px; cursor: pointer; text-align: center; transition: background .12s, color .12s; }
 .md-fly-link:hover { background: var(--accent); color: var(--accent-ink); }
+/* Notifikasi */
+.md-clock { position: relative; cursor: pointer; transition: transform .12s, background .15s; }
+.md-clock:hover { transform: translateY(-2px); }
+.md-clock.on { background: var(--accent); color: var(--accent-ink); }
+.md-unread-dot { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); border: 1.5px solid var(--line); font-family: var(--font-mono); font-style: normal; font-size: 9.5px; font-weight: 800; display: grid; place-items: center; }
+.md-notif-flyout { width: 292px; }
+.md-notif-list { display: grid; gap: 6px; max-height: 200px; overflow-y: auto; scrollbar-width: thin; }
+.md-notif-item { padding: 7px 9px; border-radius: 10px; border: 1.5px solid color-mix(in srgb, var(--line) 30%, transparent); background: var(--paper-2); display: grid; gap: 2px; }
+.md-notif-top { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--text-soft); }
+.md-notif-item b { font-size: 12.5px; color: var(--text); line-height: 1.25; }
+.md-notif-item p { margin: 0; font-size: 11.5px; color: var(--text-soft); line-height: 1.3; }

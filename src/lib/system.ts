@@ -100,3 +100,6 @@ export const quickToggle = async (name: 'dark' | 'dnd' | 'screenshot' | 'lock', 
   if (!isTauri) { if (name === 'dark') mockQ = { ...mockQ, dark: !!on }; if (name === 'dnd') mockQ = { ...mockQ, dnd: !!on }; return mockQ; }
   return invoke<QuickState>('quick_toggle', { name, on }).catch(() => ({ dark: null, dnd: null }));
 };
+
+// Notifikasi
+export interface SysNotification { id: string; app: string; title: string; body: string; timestamp: number }

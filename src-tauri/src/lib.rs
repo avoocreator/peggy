@@ -1,4 +1,5 @@
 mod calendar;
+mod notify;
 mod desk;
 mod export;
 mod extra;
@@ -32,6 +33,7 @@ pub fn run() {
             storage::init(&handle)?;
             window::setup(&handle)?;
             tray::setup(&handle)?;
+            notify::start(&handle);
             Ok(())
         })
         .on_window_event(|win, event| window::on_window_event(win, event))
@@ -85,6 +87,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("gagal membangun Peg-Dock")
         .run(|_app, event| {
-            if let tauri::RunEvent::Exit = event { desk::restore_taskbar(); }
+            if let tauri::RunEvent::Exit = event {
+                desk::restore_taskbar();
+                notify::restore_native_toasts();
+            }
         });
 }

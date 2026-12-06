@@ -5,10 +5,10 @@ import {
   listWindows, activateWindow, closeWindow, killWindowProcess, launchApp, launchExe,
   appIcon, windowPreview, openStartMenu, openSearch, toggleBoard, dockSetExpanded,
   getStatus, setVolume, listWifiNetworks, connectWifi, disconnectWifi, openWindowsSettings,
-  OpenWindow, SysStatus, WifiNetwork,
+  OpenWindow, SysStatus, WifiNetwork, SysNotification,
 } from '../../lib/system';
 import { pickPath } from '../../lib/files';
-import { emit, isTauri } from '../../lib/tauri';
+import { emit, onEvent, isTauri } from '../../lib/tauri';
 import { sfx } from '../../audio/engine';
 
 const HUES = [12, 38, 150, 200, 265, 330];
@@ -151,7 +151,9 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
 
   const [ctx, setCtx] = useState<{ itemKey: string; x: number } | null>(null);
 
-  const [flyout, setFlyout] = useState<'wifi' | 'audio' | null>(null);
+  const [flyout, setFlyout] = useState<'wifi' | 'audio' | 'notify' | null>(null);
+  const [notifs, setNotifs] = useState<SysNotification[]>([]);
+  const [unread, setUnread] = useState(0);
   const [wifiList, setWifiList] = useState<WifiNetwork[]>([]);
   const [wifiBusy, setWifiBusy] = useState(false);
   const [wifiMsg, setWifiMsg] = useState<string | null>(null);
@@ -173,6 +175,15 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     expandedRef.current = next;
     await dockSetExpanded(next);
   };
+
+  // Notifikasi
+  useEffect(() => {
+    const un = onEvent<SysNotification>('sys:notify', (n) => {
+      setNotifs((cur) => [n, ...cur].slice(0, 20));
+      setUnread((u) => Math.min(99, u + 1));
+    });
+    return () => un();
+  }, []);
 
   const winsSigRef = useRef('');
   useEffect(() => {
@@ -221,7 +232,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     const onDown = (e: PointerEvent) => {
       const tg = e.target as HTMLElement;
       if (ctx && !tg.closest('.md-ctx')) setCtx(null);
-      if (flyout && !tg.closest('.md-flyout, .md-stat')) {
+      if (flyout && !tg.closest('.md-flyout, .md-stat, .md-clock')) {
         setFlyout(null);
         setPwSsid(null);
         setPwVal('');
@@ -474,7 +485,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     setWifiBusy(false);
   };
 
-  const toggleFlyout = async (kind: 'wifi' | 'audio') => {
+  const toggleFlyout = async (kind: 'wifi' | 'audio' | 'notify') => {
     sfx('click');
     setCtx(null);
     setPreview(null);
@@ -487,7 +498,8 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     await setExpanded(true);
     setFlyout(kind);
     if (kind === 'wifi') void refreshWifi();
-    else getStatus().then(setStatus);
+    else if (kind === 'audio') getStatus().then(setStatus);
+    else setUnread(0);
   };
 
   const toggleMute = () => {
@@ -877,6 +889,33 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
           </div>
         )}
 
+        {flyout === 'notify' && (
+          <div className="md-flyout md-notif-flyout" role="dialog" aria-label="Pusat Notifikasi Pegboard">
+            <i className="md-prev-pin" aria-hidden="true" />
+            <div className="md-fly-head">
+              <b>Notifikasi</b>
+              {notifs.length > 0 && (
+                <button className="md-fly-mini" onClick={() => { sfx('paper-crumple', { gain: .5 }); setNotifs([]); setUnread(0); }}>
+                  Hapus semua
+                </button>
+              )}
+            </div>
+            <div className="md-notif-list">
+              {notifs.length === 0 && <div className="md-fly-empty">Belum ada notifikasi baru.</div>}
+              {notifs.map((n) => (
+                <div key={n.id} className="md-notif-item">
+                  <div className="md-notif-top">
+                    <span>{n.app}</span>
+                    <span className="mono">{new Date(n.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                  <b>{n.title}</b>
+                  {n.body && <p>{n.body}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Tray */}
         <div className="md-tray-right">
           <button
@@ -903,10 +942,17 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
               <span>{status.battery.percent}%</span>
             </span>
           )}
-          <div className="md-clock" title={now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
+          <button
+            className={`md-clock ${flyout === 'notify' ? 'on' : ''}`}
+            onClick={() => void toggleFlyout('notify')}
+            title={`${now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} — klik untuk Pusat Notifikasi`}
+            aria-label="Jam dan Pusat Notifikasi"
+            aria-expanded={flyout === 'notify'}
+          >
             <b className="mono">{hh}:{mm}</b>
             <span>{dateStr}</span>
-          </div>
+            {unread > 0 && <i className="md-unread-dot">{unread}</i>}
+          </button>
         </div>
 
         <i className="md-bolt" aria-hidden="true" />
