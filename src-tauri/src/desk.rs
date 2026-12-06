@@ -644,7 +644,7 @@ mod imp {
     }
 
     fn xml_escape(s: &str) -> String {
-        s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace(''', "&apos;")
+        s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
     }
 
     pub fn connect_wifi(ssid: &str, password: Option<&str>) -> Result<String, String> {
