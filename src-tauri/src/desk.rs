@@ -26,9 +26,9 @@ pub fn list_windows() -> Vec<OpenWindow> { imp::list_windows() }
 #[tauri::command]
 pub fn activate_window(id: isize) { imp::activate(id) }
 #[tauri::command]
-pub fn close_window(id: isize) { imp::close(id) }
+pub fn close_window(id: isize) -> Result<(), String> { imp::close(id) }
 #[tauri::command]
-pub fn kill_window_process(id: isize) { imp::kill_process(id) }
+pub fn kill_window_process(id: isize) -> Result<(), String> { imp::kill_process(id) }
 #[tauri::command]
 pub fn app_icon(path: String) -> Option<String> { imp::icon(&path) }
 #[tauri::command]
@@ -300,19 +300,30 @@ mod imp {
         }
     }
 
-    pub fn close(id: isize) {
-        unsafe { let _ = PostMessageW(hwnd_of(id), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+    pub fn close(id: isize) -> Result<(), String> {
+        let h = hwnd_of(id);
+        unsafe {
+            if !IsWindow(h).as_bool() { return Ok(()); }
+            if PostMessageW(h, WM_CLOSE, WPARAM(0), LPARAM(0)).is_err() {
+                return Err("Aplikasi berjalan sebagai Administrator — jalankan Peg-Dock sebagai Admin untuk menutupnya.".into());
+            }
+            Ok(())
+        }
     }
 
-    pub fn kill_process(id: isize) {
+    pub fn kill_process(id: isize) -> Result<(), String> {
         let h = hwnd_of(id);
         unsafe {
             let mut pid = 0u32;
             GetWindowThreadProcessId(h, Some(&mut pid));
-            if pid == 0 || pid == std::process::id() { return; }
-            if let Ok(proc_h) = OpenProcess(PROCESS_TERMINATE, false, pid) {
-                let _ = TerminateProcess(proc_h, 1);
-                let _ = CloseHandle(proc_h);
+            if pid == 0 || pid == std::process::id() { return Ok(()); }
+            match OpenProcess(PROCESS_TERMINATE, false, pid) {
+                Ok(proc_h) => {
+                    let ok = TerminateProcess(proc_h, 1).is_ok();
+                    let _ = CloseHandle(proc_h);
+                    if ok { Ok(()) } else { Err("Gagal mengakhiri proses.".into()) }
+                }
+                Err(_) => Err("Aplikasi berjalan sebagai Administrator — jalankan Peg-Dock sebagai Admin untuk End Task.".into()),
             }
         }
     }
@@ -588,7 +599,6 @@ mod imp {
 
         let mut map: HashMap<String, WifiNetwork> = HashMap::new();
         let mut active_ssid: Option<String> = None;
-        let mut active_secured = true;
 
         for line in text.lines() {
             let Some((k_raw, v_raw)) = line.split_once(':') else { continue };
@@ -601,7 +611,6 @@ mod imp {
                     active_ssid = None;
                 } else {
                     active_ssid = Some(v.to_string());
-                    active_secured = true;
                     map.entry(v.to_string()).or_insert_with(|| WifiNetwork {
                         ssid: v.to_string(),
                         signal: 0,
@@ -612,10 +621,10 @@ mod imp {
                 }
             } else if kl.starts_with("authentication") || kl.starts_with("autentikasi") {
                 let vl = v.to_lowercase();
-                active_secured = !(vl.contains("open") || vl.contains("terbuka"));
+                let is_secured = !(vl.contains("open") || vl.contains("terbuka"));
                 if let Some(ref s) = active_ssid {
                     if let Some(entry) = map.get_mut(s) {
-                        entry.secured = active_secured;
+                        entry.secured = is_secured;
                     }
                 }
             } else if kl.starts_with("signal") || kl.starts_with("sinyal") {
@@ -757,8 +766,8 @@ mod imp {
     use super::*;
     pub fn list_windows() -> Vec<OpenWindow> { vec![] }
     pub fn activate(_: isize) {}
-    pub fn close(_: isize) {}
-    pub fn kill_process(_: isize) {}
+    pub fn close(_: isize) -> Result<(), String> { Ok(()) }
+    pub fn kill_process(_: isize) -> Result<(), String> { Ok(()) }
     pub fn icon(_: &str) -> Option<String> { None }
     pub fn window_preview(_: isize) -> Option<String> { None }
     pub fn open_start_menu() {}

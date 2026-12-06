@@ -600,7 +600,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                         onClick={(e) => {
                           e.stopPropagation();
                           sfx('paper-crumple', { gain: .6 });
-                          closeWindow(w.id);
+                          void closeWindow(w.id).then((err) => { if (err) toast(err); });
                           if (previewItem.windows.length <= 1) {
                             setPreview(null);
                             void setExpanded(false);
@@ -722,7 +722,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   role="menuitem"
                   onClick={() => {
                     sfx('paper-crumple', { gain: .6 });
-                    ctxItem.windows.forEach((w) => closeWindow(w.id));
+                    ctxItem.windows.forEach((w) => { void closeWindow(w.id).then((err) => { if (err) toast(err); }); });
                     setCtx(null);
                     void setExpanded(false);
                   }}
@@ -735,7 +735,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
                   role="menuitem"
                   onClick={() => {
                     sfx('paper-crumple', { gain: .8 });
-                    killWindowProcess(ctxItem.windows[0].id);
+                    void killWindowProcess(ctxItem.windows[0].id).then((err) => { if (err) toast(err); });
                     setCtx(null);
                     void setExpanded(false);
                   }}

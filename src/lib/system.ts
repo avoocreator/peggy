@@ -57,10 +57,10 @@ const MOCK_WINDOWS: OpenWindow[] = [
 ];
 export const listWindows = async (): Promise<OpenWindow[]> => (isTauri ? invoke<OpenWindow[]>('list_windows').catch(() => []) : MOCK_WINDOWS);
 export const activateWindow = (id: number) => (isTauri ? invoke('activate_window', { id }).catch(() => {}) : Promise.resolve());
-export const closeWindow = (id: number) => (isTauri ? invoke('close_window', { id }).catch(() => {}) : Promise.resolve());
+export const closeWindow = async (id: number): Promise<string | null> => { if (!isTauri) return null; try { await invoke('close_window', { id }); return null; } catch (e) { return String(e); } };
 export const launchApp = (path: string) => (isTauri ? invoke('launch_app', { path }) : Promise.resolve());
 export const launchExe = (path: string) => (isTauri ? invoke('launch_exe', { path }) : Promise.resolve());
-export const killWindowProcess = (id: number) => (isTauri ? invoke('kill_window_process', { id }).catch(() => {}) : Promise.resolve());
+export const killWindowProcess = async (id: number): Promise<string | null> => { if (!isTauri) return null; try { await invoke('kill_window_process', { id }); return null; } catch (e) { return String(e); } };
 export const appIcon = async (path: string): Promise<string | null> => (isTauri ? invoke<string | null>('app_icon', { path }).catch(() => null) : null);
 export const windowPreview = async (id: number): Promise<string | null> => (isTauri ? invoke<string | null>('window_preview', { id }).catch(() => null) : null);
 export const openStartMenu = () => (isTauri ? invoke('open_start_menu').catch(() => {}) : Promise.resolve());
@@ -103,3 +103,4 @@ export const quickToggle = async (name: 'dark' | 'dnd' | 'screenshot' | 'lock', 
 
 // Notifikasi
 export interface SysNotification { id: string; app: string; title: string; body: string; timestamp: number }
+
