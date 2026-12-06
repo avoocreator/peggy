@@ -128,10 +128,26 @@ mod imp {
     }
 
     // Jendela
+    fn is_ignored_overlay_process(exe: &str, title: &str) -> bool {
+        let name = base_name(exe).to_lowercase();
+        let t = title.trim().to_lowercase();
+        matches!(name.as_str(), "gravi" | "gravi-island" | "gravi_overlay")
+            || t == "gravi"
+    }
+
     unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let out = &mut *(lparam.0 as *mut Vec<HWND>);
         if !IsWindowVisible(hwnd).as_bool() { return TRUE; }
         if let Ok(owner) = GetWindow(hwnd, GW_OWNER) { if !owner.0.is_null() { return TRUE; } }
+
+        let root_owner = GetAncestor(hwnd, GA_ROOTOWNER);
+        if !root_owner.0.is_null() && root_owner != hwnd {
+            let last_popup = GetLastActivePopup(root_owner);
+            if last_popup != hwnd {
+                return TRUE;
+            }
+        }
+
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
 
@@ -146,6 +162,9 @@ mod imp {
         let has_appwindow = ex & WS_EX_APPWINDOW.0 != 0;
         if !has_appwindow {
             if ex & WS_EX_TOOLWINDOW.0 != 0 {
+                return TRUE;
+            }
+            if (ex & WS_EX_TOPMOST.0 != 0) && (style & WS_POPUP.0 != 0) {
                 return TRUE;
             }
             let has_frame_or_ctl = style & (WS_CAPTION.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0) != 0;
@@ -195,17 +214,34 @@ mod imp {
         let mut hs: Vec<HWND> = Vec::new();
         let fg = unsafe { GetForegroundWindow() };
         unsafe { let _ = EnumWindows(Some(enum_proc), LPARAM(&mut hs as *mut Vec<HWND> as isize)); }
-        let live_ids: HashSet<isize> = hs.iter().map(|h| h.0 as isize).collect();
+
+        let mut out = Vec::new();
+        let mut kept_ids: HashSet<isize> = HashSet::new();
+        for h in hs {
+            let Some(exe) = (unsafe { exe_of(h) }) else { continue };
+            let n = unsafe { GetWindowTextLengthW(h) } as usize;
+            let mut t = vec![0u16; n + 1];
+            let got = unsafe { GetWindowTextW(h, &mut t) } as usize;
+            let title = String::from_utf16_lossy(&t[..got]);
+            if is_ignored_overlay_process(&exe, &title) {
+                continue;
+            }
+            let id = h.0 as isize;
+            kept_ids.insert(id);
+            let icon = icon(&exe);
+            out.push(OpenWindow { id, title, name: base_name(&exe), exe, icon, active: h == fg });
+        }
+
         if let Ok(mut g) = THUMB_CACHE.lock() {
             if let Some(m) = g.as_mut() {
-                m.retain(|k, _| live_ids.contains(k));
+                m.retain(|k, _| kept_ids.contains(k));
             }
         }
 
         if !SNAP_BUSY.load(Ordering::SeqCst) {
             let fg_id = fg.0 as isize;
             let t = now_ms();
-            let fg_ready = live_ids.contains(&fg_id) && unsafe { !IsIconic(fg).as_bool() };
+            let fg_ready = kept_ids.contains(&fg_id) && unsafe { !IsIconic(fg).as_bool() };
             let fg_stale = fg_ready && (LAST_SNAP_HWND.load(Ordering::Relaxed) != fg_id || t.saturating_sub(LAST_SNAP_MS.load(Ordering::Relaxed)) > 2000);
 
             let target_id: Option<isize> = if fg_stale {
@@ -213,8 +249,8 @@ mod imp {
                 LAST_SNAP_MS.store(t, Ordering::Relaxed);
                 Some(fg_id)
             } else {
-                hs.iter()
-                    .map(|h| h.0 as isize)
+                out.iter()
+                    .map(|w| w.id)
                     .find(|&id| !has_cached_thumb(id) && unsafe { !IsIconic(hwnd_of(id)).as_bool() })
             };
 
@@ -228,16 +264,6 @@ mod imp {
             }
         }
 
-        let mut out = Vec::new();
-        for h in hs {
-            let Some(exe) = (unsafe { exe_of(h) }) else { continue };
-            let n = unsafe { GetWindowTextLengthW(h) } as usize;
-            let mut t = vec![0u16; n + 1];
-            let got = unsafe { GetWindowTextW(h, &mut t) } as usize;
-            let title = String::from_utf16_lossy(&t[..got]);
-            let icon = icon(&exe);
-            out.push(OpenWindow { id: h.0 as isize, title, name: base_name(&exe), exe, icon, active: h == fg });
-        }
         out
     }
 
