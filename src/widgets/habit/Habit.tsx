@@ -45,28 +45,54 @@ export function HabitTracker({ inst }: { inst: WidgetInst }) {
   const add = () => {
     const n = text.trim();
     if (!n || data.habits.length >= 6) return;
-    set((d) => ({ habits: [...d.habits, { id: nid('h'), name: n.slice(0, 24), done: {} }] }));
+    set((d) => ({ habits: [...d.habits, { id: nid('h'), name: n.slice(0, 36), done: {} }] }));
     setText(''); sfx('paper-stick');
   };
   return (
     <div className="wcard habit">
       <h3 className="wtitle">{inst.title || 'kebiasaan'}</h3>
-      <div className="hb-head"><span />{days.map((d) => <i key={dateKey(d)} className={dateKey(d) === today ? 'today' : ''}>{HARI_PENDEK[d.getDay()].slice(0, 1)}</i>)}<span /><span /></div>
       <div className="hb-list">
-        {data.habits.map((h) => (
-          <div className="hb-row" key={h.id}>
-            <span className="hb-name" title={h.name}>{h.name}</span>
-            {days.map((d) => { const k = dateKey(d); const on = !!h.done[k]; return (
-              <button key={k} className={`hb-cell ${on ? 'on' : ''} ${k === today ? 'today' : ''}`} onClick={() => toggle(h.id, k)} aria-pressed={on} aria-label={`${h.name} ${k}`}>{on && <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" /><path d="M6 10.500l3 3 5-6" /></svg>}</button>
-            ); })}
-            <span className="hb-streak" title="beruntun">{streak(h) > 0 ? `🔥${streak(h)}` : ''}</span>
-            <button className="hb-del" aria-label={`hapus ${h.name}`} onClick={() => { set((d) => ({ habits: d.habits.filter((x) => x.id !== h.id) })); sfx('paper-peel'); }}>✕</button>
-          </div>
-        ))}
+        {data.habits.map((h) => {
+          const st = streak(h);
+          return (
+            <div className="hb-item" key={h.id}>
+              <div className="hb-top">
+                <span className="hb-name" title={h.name}>{h.name}</span>
+                <div className="hb-meta">
+                  {st > 0 && <span className="hb-streak" title={`${st} hari beruntun`}>{st}h</span>}
+                  <button className="hb-del" aria-label={`hapus ${h.name}`} onClick={() => { set((d) => ({ habits: d.habits.filter((x) => x.id !== h.id) })); sfx('paper-peel'); }}>✕</button>
+                </div>
+              </div>
+              <div className="hb-days">
+                {days.map((d) => {
+                  const k = dateKey(d);
+                  const on = !!h.done[k];
+                  const isToday = k === today;
+                  const lbl = HARI_PENDEK[d.getDay()].slice(0, 1);
+                  return (
+                    <button
+                      key={k}
+                      className={`hb-day ${on ? 'on' : ''} ${isToday ? 'today' : ''}`}
+                      onClick={() => toggle(h.id, k)}
+                      aria-pressed={on}
+                      aria-label={`${h.name} ${HARI_PENDEK[d.getDay()]} ${k}`}
+                      title={`${HARI_PENDEK[d.getDay()]} (${k})`}
+                    >
+                      <span className="hb-dlbl">{lbl}</span>
+                      <span className="hb-box">
+                        {on && <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" /><path d="M6.2 10.5l2.8 2.8 5-5.6" /></svg>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
         {!data.habits.length && <p className="wempty">tambah kebiasaan kecil, centang tiap hari</p>}
       </div>
       {data.habits.length < 6 && (
-        <div className="todo-input"><input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="kebiasaan baru…" maxLength={24} /><button className="btn accent sm" onClick={add} aria-label="tambah">+</button></div>
+        <div className="todo-input"><input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="kebiasaan baru…" maxLength={36} /><button className="btn accent sm" onClick={add} aria-label="tambah">+</button></div>
       )}
     </div>
   );

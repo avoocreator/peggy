@@ -134,7 +134,7 @@ export const WIDGET_SIZE: Record<WidgetType, { w: number; h: number }> = {
   todo: { w: 330, h: 470 }, calendar: { w: 320, h: 650 }, radio: { w: 270, h: 285 }, windowRoom: { w: 170, h: 290 },
   brand: { w: 220, h: 280 }, progress: { w: 320, h: 130 }, journal: { w: 84, h: 104 }, pet: { w: 0, h: 0 },
   status: { w: 330, h: 128 },
-  habit: { w: 310, h: 250 }, countdown: { w: 260, h: 230 }, links: { w: 520, h: 128 }, doodle: { w: 320, h: 270 },
+  habit: { w: 320, h: 310 }, countdown: { w: 260, h: 230 }, links: { w: 520, h: 128 }, doodle: { w: 320, h: 270 },
   kanban: { w: 500, h: 310 }, stopwatch: { w: 230, h: 190 }, worldclock: { w: 260, h: 200 }, calculator: { w: 230, h: 320 },
   nowplaying: { w: 310, h: 170 }, sysmon: { w: 310, h: 170 }, clipboard: { w: 330, h: 270 }, quicktoggles: { w: 340, h: 128 },
 };
