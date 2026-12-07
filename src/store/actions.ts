@@ -1,4 +1,4 @@
-import { AppData, Todo, Sticky, Pin, Priority, Settings, JournalEntry, PetId, PhotoFrameStyle, WidgetInst, WidgetType, WIDGET_SIZE, STAGE } from './schema';
+import { AppData, Todo, Sticky, Pin, Priority, Settings, JournalEntry, PetId, PhotoFrameStyle, LocalCalEvent, WidgetInst, WidgetType, WIDGET_SIZE, STAGE } from './schema';
 import { getState, mutate, setState, setUi } from './store';
 import { dateKey } from '../lib/date';
 import { nid, clamp, rand, pick } from '../lib/ids';
@@ -379,5 +379,31 @@ export function addDockApp(path: string, label: string): void {
 }
 export function removeDockApp(id: string): void {
   mutate((d) => ({ ...d, dock: { apps: d.dock.apps.filter((a) => a.id !== id) } }));
+  sfx('paper-peel');
+}
+
+// ---------- Kalender lokal (acara & tugas) ----------
+export function addLocalCalEvent(ev: Omit<LocalCalEvent, 'id'>): void {
+  const item: LocalCalEvent = { id: nid('ce'), ...ev };
+  mutate((d) => ({ ...d, calendar: { ...d.calendar, localEvents: [...(d.calendar.localEvents ?? []), item] } }));
+  sfx('paper-stick');
+}
+export function updateLocalCalEvent(id: string, patch: Partial<Omit<LocalCalEvent, 'id'>>): void {
+  mutate((d) => ({
+    ...d,
+    calendar: {
+      ...d.calendar,
+      localEvents: (d.calendar.localEvents ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)),
+    },
+  }));
+}
+export function deleteLocalCalEvent(id: string): void {
+  mutate((d) => ({
+    ...d,
+    calendar: {
+      ...d.calendar,
+      localEvents: (d.calendar.localEvents ?? []).filter((x) => x.id !== id),
+    },
+  }));
   sfx('paper-peel');
 }

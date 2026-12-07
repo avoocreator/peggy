@@ -32,6 +32,7 @@ export interface Pin { board?: string; id: string; path: string; label: string; 
 export interface FocusSession { id: string; startedAt: number; minutes: number; completed: boolean }
 export interface JournalEntry { mood: number; gratitude: [string, string, string]; text: string; updatedAt: number; coinRef: string | null }
 export interface PolaroidSlot { id: string; file: string | null; caption: string; frame?: PhotoFrameStyle }
+export interface LocalCalEvent { id: string; date: string; title: string; time?: string; kind: 'event' | 'task'; done?: boolean }
 export interface LedgerEntry { id: string; date: string; source: 'pomodoro' | 'todo' | 'journal' | 'habit' | 'spend'; amount: number; ref: string }
 
 export type WidgetType = 'shelf' | 'polaroids' | 'date' | 'clock' | 'todo' | 'calendar' | 'radio' | 'windowRoom' | 'brand' | 'progress' | 'journal' | 'pet' | 'status'
@@ -79,7 +80,7 @@ export interface AppData {
   focus: FocusState;
   journal: { byDate: Record<string, JournalEntry> };
   polaroids: PolaroidSlot[];
-  calendar: { icalUrl: string; lastSyncAt: number | null; error: string | null };
+  calendar: { icalUrl: string; lastSyncAt: number | null; error: string | null; localEvents?: LocalCalEvent[] };
   pet: { locked: boolean; lockedId: PetId; equipped: { head: string | null; eyes: string | null; neck: string | null } };
   economy: { ledger: LedgerEntry[]; unlocked: string[]; shelf: string[] };
   layout: Record<string, { x: number; y: number }>;
@@ -116,7 +117,7 @@ export function defaultData(): AppData {
     },
     journal: { byDate: {} },
     polaroids: [0, 1, 2, 3].map((i) => ({ id: 'pl' + i, file: null, caption: '', frame: 'polaroid' })),
-    calendar: { icalUrl: '', lastSyncAt: null, error: null },
+    calendar: { icalUrl: '', lastSyncAt: null, error: null, localEvents: [] },
     pet: { locked: false, lockedId: 'calico', equipped: { head: null, eyes: null, neck: null } },
     economy: { ledger: [], unlocked: ['acc:flower'], shelf: [] },
     layout: {},
