@@ -87,9 +87,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("gagal membangun Peg-Dock")
         .run(|_app, event| {
-            if let tauri::RunEvent::Exit = event {
-                desk::restore_taskbar();
-                notify::restore_native_toasts();
-            }
+            if let tauri::RunEvent::Exit = event { desk::restore_taskbar(); }
         });
 }

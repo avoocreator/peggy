@@ -1,5 +1,7 @@
+//! Pembaca riwayat notifikasi Windows (read-only dari wpndatabase.db & WAL) untuk Pusat Notifikasi di tombol jam Peg-Dock.
+//! Tidak menyembunyikan atau mengubah notifikasi bawaan Windows.
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 #[derive(Serialize, Clone)]
 pub struct SysNotification {
@@ -8,11 +10,6 @@ pub struct SysNotification {
     pub title: String,
     pub body: String,
     pub timestamp: u64,
-}
-
-pub fn restore_native_toasts() {
-    #[cfg(windows)]
-    imp::set_quiet_hours(false);
 }
 
 pub fn start(app: &AppHandle) {
@@ -26,40 +23,9 @@ pub fn start(app: &AppHandle) {
 mod imp {
     use super::*;
     use std::collections::HashSet;
-    use std::ffi::c_void;
     use std::path::PathBuf;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
-    #[link(name = "ntdll")]
-    extern "system" {
-        fn NtUpdateWnfStateData(
-            state_name: *const u64,
-            buffer: *const c_void,
-            length: u32,
-            type_id: *const c_void,
-            explicit_scope: *const c_void,
-            matching_change_stamp: u32,
-            check_stamp: u32,
-        ) -> i32;
-    }
-
-    // Quiet Hours
-    const WNF_QUIET_HOURS_PROFILE: u64 = 0x0D83_063E_A3BF_1C75;
-
-    pub fn set_quiet_hours(suppress_banners: bool) {
-        let profile: u32 = if suppress_banners { 2 } else { 0 };
-        unsafe {
-            let _ = NtUpdateWnfStateData(
-                &WNF_QUIET_HOURS_PROFILE as *const u64,
-                &profile as *const u32 as *const c_void,
-                std::mem::size_of::<u32>() as u32,
-                std::ptr::null(),
-                std::ptr::null(),
-                0,
-                0,
-            );
-        }
-    }
+    use tauri::Emitter;
 
     fn now_ms() -> u64 {
         SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
@@ -191,8 +157,6 @@ mod imp {
     }
 
     pub fn start(app: AppHandle) {
-        set_quiet_hours(true);
-
         std::thread::spawn(move || {
             let paths = db_paths();
             let mut seen: HashSet<u64> = HashSet::new();
@@ -207,7 +171,7 @@ mod imp {
             }
 
             loop {
-                std::thread::sleep(Duration::from_millis(300));
+                std::thread::sleep(Duration::from_millis(650));
                 let sig = signature(&paths);
                 if sig == last_sig {
                     continue;
