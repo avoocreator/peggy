@@ -1,0 +1,99 @@
+name: Build & Release Peg-Dock (Windows .exe)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Nama tag release (contoh: v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Peg-Dock (.exe Installer & Portable)
+        run: npx tauri build --bundles nsis
+
+      - name: Prepare release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+
+          # 1. Installer NSIS (.exe) — otomatis cek WebView2, bikin shortcut Start Menu & Desktop
+          $nsis = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if ($nsis) {
+            Copy-Item $nsis.FullName "release-assets/$($nsis.Name)"
+            Write-Host "Installer siap: $($nsis.Name)"
+          } else {
+            Write-Error "Installer NSIS tidak ditemukan!"
+            exit 1
+          }
+
+          # 2. Portable standalone (.exe) — langsung klik dua kali jalan tanpa install
+          $exe = Get-ChildItem -Path "src-tauri/target/release" -Filter "*.exe" | Where-Object { $_.Name -notlike "*build-script*" } | Select-Object -First 1
+          if ($exe) {
+            Copy-Item $exe.FullName "release-assets/Peg-Dock-Portable-x64.exe"
+            Write-Host "Portable siap: Peg-Dock-Portable-x64.exe"
+          }
+
+          Get-ChildItem release-assets
+
+      - name: Resolve release tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Peg-Dock ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          body: |
+            ## Peg-Dock untuk Windows (64-bit)
+
+            Pilih salah satu file di bawah ini:
+            - **`Peg-Dock_*_x64-setup.exe`** *(Disarankan)* — Installer otomatis (membuat shortcut Start Menu/Desktop & otomatis memastikan WebView2 Runtime terpasang).
+            - **`Peg-Dock-Portable-x64.exe`** — Versi portabel, tinggal klik dua kali langsung jalan tanpa instalasi.
+
+            > **Catatan Windows SmartScreen:** Karena aplikasi indie ini belum memiliki sertifikat berbayar (*code signing*), jika muncul peringatan *"Windows protected your PC"*, klik **More info** → **Run anyway**.
+          files: |
+            release-assets/*.exe

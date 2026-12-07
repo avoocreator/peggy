@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "assets": "python3 tools/gen_pets.py && python3 tools/gen_audio.py",
     "fonts": "node scripts/fetch-fonts.mjs",
-    "contrast": "node scripts/check-contrast.mjs"
+    "contrast": "node scripts/check-contrast.mjs",
+    "release:win": "tauri build --bundles nsis"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
