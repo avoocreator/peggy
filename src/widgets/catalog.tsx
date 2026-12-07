@@ -7,6 +7,7 @@ import { Todo } from './todo/Todo';
 import { CalendarCard } from './calendar/CalendarCard';
 import { FocusFM } from './focusfm/FocusFM';
 import { WindowRoom } from './window-room/WindowRoom';
+import { WeatherCard } from './weather/WeatherCard';
 import { Brand } from './brand/Brand';
 import { Progress } from './progress/Progress';
 import { JournalBook } from './journal/Journal';
@@ -51,6 +52,7 @@ export const CATALOG: Record<WidgetType, CatalogItem> = {
   progress: { title: 'Progres', desc: 'Sesi fokus, menit, tugas selesai.', cat: 'kerja', node: () => <Progress /> },
   journal: { title: 'Jurnal', desc: 'Buku jurnal harian.', cat: 'kerja', node: () => <JournalBook /> },
   windowRoom: { title: 'Jendela', desc: 'Cuaca dan langit sesuai jam.', cat: 'dekor', node: () => <WindowRoom /> },
+  weather: { title: 'Cuaca & suhu', desc: 'Suhu interaktif (°C/°F), kondisi langit, dan prakiraan 4 hari.', cat: 'dekor', titled: true, node: (i) => <WeatherCard inst={i} /> },
   polaroids: { title: 'Pajangan foto', desc: 'Empat slot foto dengan 7 gaya bingkai (polaroid, tanpa frame, washi, kayu, dll.).', cat: 'dekor', node: () => <Polaroids /> },
   shelf: { title: 'Rak', desc: 'Rak dekorasi kecil.', cat: 'dekor', node: () => <Shelf /> },
   brand: { title: 'Kartu nama', desc: 'Kartu dengan nama dan tagline.', cat: 'dekor', node: () => <Brand /> },
