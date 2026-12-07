@@ -13,6 +13,7 @@ interface Data { habits: Habit[] }
 const EMPTY: Data = { habits: [] };
 const t = dateKey(new Date(Date.now() - 864e5 * 0)), y1 = dateKey(addDays(new Date(), -1)), y2 = dateKey(addDays(new Date(), -2));
 const SAMPLE: Data = { habits: [{ id: 'a', name: 'minum air', done: { [t]: 1, [y1]: 1, [y2]: 1 } }, { id: 'b', name: 'baca 10 menit', done: { [y1]: 1 } }, { id: 'c', name: 'jalan kaki', done: { [t]: 1, [y2]: 1 } }] };
+const PER_PAGE = 2;
 
 function streak(h: Habit): number {
   let n = 0; let d = new Date();
@@ -24,8 +25,22 @@ function streak(h: Habit): number {
 export function HabitTracker({ inst }: { inst: WidgetInst }) {
   const [data, set] = useWData<Data>(inst.id, useInit(inst, EMPTY, SAMPLE));
   const [text, setText] = useState('');
+  const [page, setPage] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1);
   const days = Array.from({ length: 7 }, (_, i) => addDays(new Date(), i - 6));
   const today = dateKey();
+
+  const totalPages = Math.max(1, Math.ceil(data.habits.length / PER_PAGE));
+  const curPage = Math.min(page, totalPages - 1);
+  const visible = data.habits.slice(curPage * PER_PAGE, curPage * PER_PAGE + PER_PAGE);
+
+  const goPage = (next: number) => {
+    const clamped = Math.max(0, Math.min(totalPages - 1, next));
+    if (clamped === curPage) return;
+    setDir(clamped > curPage ? 1 : -1);
+    setPage(clamped);
+    sfx('page-flip', { gain: .55, rate: 1.2 });
+  };
 
   const toggle = (id: string, key: string) => {
     const was = !!data.habits.find((h) => h.id === id)?.done[key];
@@ -45,14 +60,33 @@ export function HabitTracker({ inst }: { inst: WidgetInst }) {
   const add = () => {
     const n = text.trim();
     if (!n || data.habits.length >= 6) return;
+    const nextLen = data.habits.length + 1;
     set((d) => ({ habits: [...d.habits, { id: nid('h'), name: n.slice(0, 36), done: {} }] }));
-    setText(''); sfx('paper-stick');
+    setText('');
+    setDir(1);
+    setPage(Math.max(0, Math.ceil(nextLen / PER_PAGE) - 1));
+    sfx('paper-stick');
   };
+
   return (
     <div className="wcard habit">
-      <h3 className="wtitle">{inst.title || 'kebiasaan'}</h3>
-      <div className="hb-list">
-        {data.habits.map((h) => {
+      <div className="hb-bar">
+        <h3 className="wtitle">{inst.title || 'kebiasaan'}</h3>
+        {totalPages > 1 && (
+          <div className="hb-pager">
+            <button disabled={curPage === 0} onClick={() => goPage(curPage - 1)} aria-label="halaman sebelumnya">‹</button>
+            <div className="hb-dots">
+              {Array.from({ length: totalPages }, (_, i) => (
+                <button key={i} className={i === curPage ? 'on' : ''} onClick={() => goPage(i)} aria-label={`halaman ${i + 1}`} />
+              ))}
+            </div>
+            <button disabled={curPage >= totalPages - 1} onClick={() => goPage(curPage + 1)} aria-label="halaman berikutnya">›</button>
+          </div>
+        )}
+      </div>
+
+      <div className={`hb-deck ${dir > 0 ? 'slide-r' : 'slide-l'}`} key={curPage}>
+        {visible.map((h) => {
           const st = streak(h);
           return (
             <div className="hb-item" key={h.id}>
@@ -91,6 +125,7 @@ export function HabitTracker({ inst }: { inst: WidgetInst }) {
         })}
         {!data.habits.length && <p className="wempty">tambah kebiasaan kecil, centang tiap hari</p>}
       </div>
+
       {data.habits.length < 6 && (
         <div className="todo-input"><input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="kebiasaan baru…" maxLength={36} /><button className="btn accent sm" onClick={add} aria-label="tambah">+</button></div>
       )}

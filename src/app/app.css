@@ -695,3 +695,17 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .cal .ev.local:hover .cal-del { opacity: .75; }
 .cal-del:hover { opacity: 1 !important; color: #d63a2f; }
 .cal-grid .d i.ev.loc { background: var(--accent); }
+/* Habit pager */
+.hb-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hb-pager { display: flex; align-items: center; gap: 5px; }
+.hb-pager > button { width: 22px; height: 22px; border-radius: 7px; border: 1.8px solid var(--line); background: var(--paper-2); color: var(--text); font-weight: 800; padding: 0; line-height: 1; cursor: pointer; transition: transform .12s, background .12s; }
+.hb-pager > button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); transform: translateY(-1px); }
+.hb-pager > button:disabled { opacity: .35; cursor: default; }
+.hb-dots { display: flex; gap: 4px; align-items: center; }
+.hb-dots button { width: 7px; height: 7px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--paper-2); padding: 0; cursor: pointer; transition: width .16s ease, background .16s ease; }
+.hb-dots button.on { width: 16px; background: var(--accent); }
+.hb-deck { display: grid; gap: 8px; align-content: start; flex: 1; overflow: hidden; }
+.hb-deck.slide-r { animation: hb-slide-r 220ms cubic-bezier(.22, 1, .36, 1) both; }
+.hb-deck.slide-l { animation: hb-slide-l 220ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes hb-slide-r { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes hb-slide-l { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
