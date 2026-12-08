@@ -51,6 +51,7 @@ pub fn run() {
             files::path_kind,
             files::open_pin,
             files::reveal_pin,
+            files::open_folder,
             photos::import_photo,
             calendar::fetch_ical,
             export::export_zip,

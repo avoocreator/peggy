@@ -32,3 +32,10 @@ pub fn reveal_pin(app: AppHandle, dir: State<DataDir>, path: String) -> Result<(
     allowed(&dir, &path)?;
     app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
+    if path.contains("..") { return Err("path tidak valid".into()); }
+    if !Path::new(&path).is_dir() { return Err("folder tidak ditemukan".into()); }
+    app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+}

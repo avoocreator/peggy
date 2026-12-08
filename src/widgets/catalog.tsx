@@ -8,6 +8,7 @@ import { CalendarCard } from './calendar/CalendarCard';
 import { FocusFM } from './focusfm/FocusFM';
 import { WindowRoom } from './window-room/WindowRoom';
 import { WeatherCard } from './weather/WeatherCard';
+import { FolderPin } from './folder/FolderPin';
 import { Brand } from './brand/Brand';
 import { Progress } from './progress/Progress';
 import { JournalBook } from './journal/Journal';
@@ -35,6 +36,7 @@ export const CATALOG: Record<WidgetType, CatalogItem> = {
   kanban: { title: 'Kanban', desc: 'Tiga kolom kartu: mau, jalan, beres.', cat: 'kerja', titled: true, node: (i) => <Kanban inst={i} /> },
   habit: { title: 'Kebiasaan', desc: 'Stempel harian + streak, beres semua dapat koin.', cat: 'kerja', titled: true, node: (i) => <HabitTracker inst={i} /> },
   links: { title: 'Tautan cepat', desc: 'Situs favorit tergantung di peg.', cat: 'kerja', titled: true, node: (i) => <Links inst={i} /> },
+  folder: { title: 'Pin folder', desc: 'Pin folder ke papan dengan 6 pilihan model, klik untuk buka.', cat: 'kerja', node: (i) => <FolderPin inst={i} /> },
   radio: { title: 'Fokus FM', desc: 'Timer pomodoro + suara ambient.', cat: 'waktu', node: () => <FocusFM /> },
   calendar: { title: 'Kalender', desc: 'Bulan + agenda Google Calendar.', cat: 'waktu', node: () => <CalendarCard /> },
   countdown: { title: 'Hitung mundur', desc: 'Berapa hari lagi menuju acara penting.', cat: 'waktu', titled: true, node: (i) => <Countdown inst={i} /> },

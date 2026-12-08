@@ -37,7 +37,7 @@ export interface LedgerEntry { id: string; date: string; source: 'pomodoro' | 't
 
 export type WidgetType = 'shelf' | 'polaroids' | 'date' | 'clock' | 'todo' | 'calendar' | 'radio' | 'windowRoom' | 'brand' | 'progress' | 'journal' | 'pet' | 'status'
   | 'habit' | 'countdown' | 'links' | 'doodle' | 'kanban' | 'stopwatch' | 'worldclock' | 'calculator'
-  | 'nowplaying' | 'sysmon' | 'clipboard' | 'quicktoggles' | 'weather';
+  | 'nowplaying' | 'sysmon' | 'clipboard' | 'quicktoggles' | 'weather' | 'folder';
 export interface WidgetInst { id: string; type: WidgetType; x: number; y: number; s: number; z: number; title?: string; tint?: string; locked?: boolean }
 export interface BoardInfo { id: string; name: string; widgets: WidgetInst[] }
 export interface DockApp { id: string; path: string; label: string }
@@ -137,7 +137,7 @@ export const WIDGET_SIZE: Record<WidgetType, { w: number; h: number }> = {
   status: { w: 330, h: 128 },
   habit: { w: 320, h: 310 }, countdown: { w: 260, h: 230 }, links: { w: 520, h: 128 }, doodle: { w: 320, h: 270 },
   kanban: { w: 500, h: 310 }, stopwatch: { w: 230, h: 190 }, worldclock: { w: 260, h: 200 }, calculator: { w: 230, h: 320 },
-  nowplaying: { w: 310, h: 170 }, sysmon: { w: 310, h: 170 }, clipboard: { w: 330, h: 270 }, quicktoggles: { w: 340, h: 128 }, weather: { w: 300, h: 245 },
+  nowplaying: { w: 310, h: 170 }, sysmon: { w: 310, h: 170 }, clipboard: { w: 330, h: 270 }, quicktoggles: { w: 340, h: 128 }, weather: { w: 300, h: 245 }, folder: { w: 142, h: 136 },
 };
 export const DEFAULT_LAYOUT: Record<string, { x: number; y: number; w: number; h: number }> = {
   shelf: { x: 2.5, y: 2.7, w: 420, h: 140 },

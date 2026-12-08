@@ -58,6 +58,7 @@ const MOCK_WINDOWS: OpenWindow[] = [
 export const listWindows = async (): Promise<OpenWindow[]> => (isTauri ? invoke<OpenWindow[]>('list_windows').catch(() => []) : MOCK_WINDOWS);
 export const activateWindow = (id: number) => (isTauri ? invoke('activate_window', { id }).catch(() => {}) : Promise.resolve());
 export const toggleOrActivateWindow = (id: number): Promise<boolean> => (isTauri ? invoke<boolean>('toggle_or_activate_window', { id }).catch(() => false) : Promise.resolve(false));
+export const openFolder = (path: string) => (isTauri ? invoke('open_folder', { path }) : Promise.resolve());
 export const closeWindow = async (id: number): Promise<string | null> => { if (!isTauri) return null; try { await invoke('close_window', { id }); return null; } catch (e) { return String(e); } };
 export const launchApp = (path: string) => (isTauri ? invoke('launch_app', { path }) : Promise.resolve());
 export const launchExe = (path: string) => (isTauri ? invoke('launch_exe', { path }) : Promise.resolve());

@@ -790,3 +790,229 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 @keyframes wx-rain { 0% { opacity: 0; transform: translateY(-3px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(5px); } }
 .wx-bolt { animation: wx-flash 2.4s ease-in-out infinite; }
 @keyframes wx-flash { 0%, 88%, 100% { opacity: 1; } 92% { opacity: .25; } 96% { opacity: 1; } }
+
+/* ===== v11: Pin Folder Widget (.fpin) ===== */
+.fpin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+.fpin .fp-hit {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 6px;
+}
+.fpin .fp-ico {
+  width: 96px;
+  height: 76px;
+  transition: transform var(--spring-bouncy-ms) var(--spring-bouncy), filter .2s;
+  filter: drop-shadow(3px 5px 0 var(--shadow));
+}
+.fpin .fp-hit:hover .fp-ico {
+  transform: translateY(-4px) scale(1.04) rotate(-1.5deg);
+}
+.fpin.pop .fp-ico {
+  animation: fp-pop .32s var(--spring-bouncy) both;
+}
+@keyframes fp-pop {
+  0% { transform: scale(.92); }
+  55% { transform: scale(1.08) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+.fpin .fp-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fpin .fp-back,
+.fpin .fp-front,
+.fpin .fp-sheet {
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: transform .22s var(--spring-snappy);
+}
+.fpin .fp-sheet {
+  fill: #fffdf8;
+  stroke-width: 2.2;
+}
+.fpin .fp-sheet.s2 { fill: #f4efe4; }
+.fpin .fp-hit:hover .fp-sheet.s1 { transform: translateY(-4px) rotate(-1.2deg); transform-origin: 55px 40px; }
+.fpin .fp-hit:hover .fp-sheet.s2 { transform: translateY(-6px) rotate(1.5deg); transform-origin: 55px 40px; }
+.fpin .fp-plus-mark line {
+  stroke: var(--line);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  opacity: .55;
+}
+
+/* 6 Folder Models */
+.fp-ico.st-manila .fp-back { fill: #dca23b; }
+.fp-ico.st-manila .fp-front { fill: #f7c95c; }
+
+.fp-ico.st-cobalt .fp-back { fill: #254f9e; }
+.fp-ico.st-cobalt .fp-front { fill: #417ae0; }
+.fp-ico.st-cobalt .fp-label-strip { fill: #fffdf8; stroke: var(--line); stroke-width: 2.2; }
+
+.fp-ico.st-coral .fp-back { fill: #d8748d; }
+.fp-ico.st-coral .fp-front { fill: #f6a3b8; }
+.fp-ico.st-coral .fp-dot-accent { fill: #fff3b0; stroke: var(--line); stroke-width: 2.2; }
+
+.fp-ico.st-mint .fp-back { fill: #51a375; }
+.fp-ico.st-mint .fp-front { fill: #84d4a6; }
+.fp-ico.st-mint .fp-tab-mark { fill: #ffd659; stroke: var(--line); stroke-width: 2.2; }
+
+.fp-ico.st-frosted .fp-back { fill: rgba(226, 236, 249, .82); }
+.fp-ico.st-frosted .fp-front { fill: rgba(247, 250, 255, .64); }
+.fp-ico.st-frosted .fp-sheet.s1 { fill: #ffe38f; }
+.fp-ico.st-frosted .fp-sheet.s2 { fill: #b5d8ff; }
+
+.fp-ico.st-dark .fp-back { fill: #182136; }
+.fp-ico.st-dark .fp-front { fill: #293654; }
+.fp-ico.st-dark .fp-tab-mark { fill: #ffd644; stroke: none; }
+.fp-ico.st-dark .fp-plus-mark line { stroke: #f8fafc; opacity: .75; }
+
+.fpin .fp-name {
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  box-shadow: 2px 2px 0 var(--shadow);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fpin .fp-name.muted { opacity: .78; font-style: italic; }
+.fpin .fp-name input {
+  width: 96px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font: inherit;
+  color: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.fpin .fp-tools,
+.pframe .pf-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity .16s, transform .18s var(--spring-snappy);
+}
+.fpin:hover .fp-tools,
+.fpin.menu-open .fp-tools,
+.pframe:hover .pf-tools,
+.pframe.menu-open .pf-tools {
+  opacity: 1;
+  transform: none;
+}
+.fp-tbtn,
+.pf-tbtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--paper);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--shadow);
+  transition: transform .15s var(--spring-snappy), background .15s;
+}
+.fp-tbtn:hover,
+.pf-tbtn:hover { transform: scale(1.1); background: var(--accent); color: var(--accent-ink, #1b2234); }
+.fp-tbtn.on,
+.pf-tbtn.on { background: var(--accent); color: var(--accent-ink, #1b2234); }
+.pf-tbtn.danger:hover { background: #f26d6d; color: #fff; }
+.fp-tbtn svg,
+.pf-tbtn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.fp-popover,
+.pf-popover {
+  position: absolute;
+  top: 34px;
+  right: 4px;
+  z-index: 25;
+  width: 152px;
+  background: var(--paper);
+  background-image: var(--paper-noise);
+  border: var(--stroke) solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--hard);
+  padding: 8px;
+  animation: pop-in .16s var(--spring-snappy) both;
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.95); }
+}
+.fp-pop-title,
+.pf-pop-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  opacity: .65;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+.fp-swatches,
+.pf-swatches {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fp-sw,
+.pf-sw {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  border: 1.5px solid transparent;
+  background: transparent;
+  border-radius: 8px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.fp-sw:hover,
+.pf-sw:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.fp-sw.on,
+.pf-sw.on { border-color: var(--line); background: color-mix(in srgb, var(--accent) 28%, var(--paper)); }
+.fp-sw i,
+.pf-sw i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.8px solid var(--line);
+  flex-shrink: 0;
+}
+
