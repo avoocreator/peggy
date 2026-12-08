@@ -642,7 +642,7 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .md-fly-foot { display: flex; gap: 6px; padding-top: 6px; border-top: 2px dashed color-mix(in srgb, var(--line) 24%, transparent); }
 .md-fly-link { flex: 1; border: 1.5px solid var(--line); border-radius: 9px; background: var(--paper-2); color: var(--text); font-size: 11px; font-weight: 700; padding: 5px 8px; cursor: pointer; text-align: center; transition: background .12s, color .12s; }
 .md-fly-link:hover { background: var(--accent); color: var(--accent-ink); }
-/* Notifikasi */
+/* ---------- pusat notifikasi di dock + kartu notifikasi Pegboard (?w=notify) ---------- */
 .md-clock { position: relative; cursor: pointer; transition: transform .12s, background .15s; }
 .md-clock:hover { transform: translateY(-2px); }
 .md-clock.on { background: var(--accent); color: var(--accent-ink); }
@@ -653,7 +653,7 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .md-notif-top { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--text-soft); }
 .md-notif-item b { font-size: 12.5px; color: var(--text); line-height: 1.25; }
 .md-notif-item p { margin: 0; font-size: 11.5px; color: var(--text-soft); line-height: 1.3; }
-/* Kanban */
+/* ---------- 1) Kanban drag-and-drop & deck pager ---------- */
 .kanban { position: relative; }
 .kb-col { display: flex; flex-direction: column; transition: background .15s, border-color .15s, transform .15s; border: 2px solid transparent; }
 .kb-col.drop-over { border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper-2)); transform: translateY(-2px); }
@@ -674,7 +674,8 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .kb-pager button:disabled { opacity: .35; cursor: default; }
 .kb-pager span { font-size: 10.5px; font-weight: 700; color: var(--text-soft); }
 .kb-drag-preview { position: absolute; z-index: 40; pointer-events: none; width: 148px; padding: 8px 10px; border-radius: 9px; border: 2px solid var(--line); box-shadow: 5px 10px 0 var(--shadow), 0 14px 24px -8px rgba(0,0,0,.35); font-size: 12px; font-weight: 700; color: var(--sticky-ink); margin: -24px 0 0 -74px; }
-/* Kalender */
+
+/* ---------- 2) Kalender interaktif (tambah/edit acara & tugas) ---------- */
 .cal-ag-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .cal-form { display: grid; gap: 6px; padding: 8px; margin-bottom: 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--paper-2); animation: kb-fade 160ms ease both; }
 .cal-form input[type=text], .cal-form input:not([type]) { width: 100%; border: 1.5px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--paper); color: var(--text); font-size: 12.5px; outline: none; }
@@ -695,7 +696,8 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .cal .ev.local:hover .cal-del { opacity: .75; }
 .cal-del:hover { opacity: 1 !important; color: #d63a2f; }
 .cal-grid .d i.ev.loc { background: var(--accent); }
-/* Habit pager */
+
+/* ---------- 3) Habit card deck pager (tanpa scroll terpotong) ---------- */
 .hb-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hb-pager { display: flex; align-items: center; gap: 5px; }
 .hb-pager > button { width: 22px; height: 22px; border-radius: 7px; border: 1.8px solid var(--line); background: var(--paper-2); color: var(--text); font-weight: 800; padding: 0; line-height: 1; cursor: pointer; transition: transform .12s, background .12s; }
@@ -709,7 +711,8 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .hb-deck.slide-l { animation: hb-slide-l 220ms cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes hb-slide-r { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 @keyframes hb-slide-l { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
-/* Jurnal v2 */
+
+/* ---------- 4) Jurnal v2: kalender di kiri, custom scrollbar, & animasi 3D balik halaman ---------- */
 .open-book.jrn-v2 { perspective: 1600px; transform-style: preserve-3d; overflow: visible; }
 .jrn-left, .jrn-right { display: flex; flex-direction: column; gap: 8px; }
 .jrn-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -728,6 +731,7 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .jrn-diary::-webkit-scrollbar-thumb, .jrn-hits::-webkit-scrollbar-thumb, .cal-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--line) 35%, transparent); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
 .jrn-diary::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 75%, var(--line)); background-clip: content-box; }
 
+/* Lembar kertas 3D balik halaman nyata */
 .book-leaf { position: absolute; top: 6px; bottom: 6px; width: calc(50% - 8px); border-radius: 10px; border: 2px solid var(--line); background: linear-gradient(90deg, var(--paper-2), var(--paper) 22%, var(--paper)); background-image: var(--paper-noise); box-shadow: 0 18px 34px rgba(0,0,0,.28); pointer-events: none; z-index: 25; backface-visibility: visible; }
 .book-leaf.leaf-fwd { right: 6px; transform-origin: left center; animation: leaf-turn-fwd 540ms cubic-bezier(.42, 0, .2, 1) forwards; }
 .book-leaf.leaf-back { left: 6px; transform-origin: right center; animation: leaf-turn-back 540ms cubic-bezier(.42, 0, .2, 1) forwards; }
@@ -741,7 +745,8 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
   50% { transform: rotateY(92deg) skewY(2deg); box-shadow: 18px 18px 34px rgba(0,0,0,.32); filter: brightness(.93); }
   100% { transform: rotateY(180deg); box-shadow: -4px 6px 12px rgba(0,0,0,.1); opacity: .2; }
 }
-/* Cuaca */
+
+/* ---------- 5) Widget baru Cuaca & Temperatur bergaya Pegboard ---------- */
 .wx-card { display: flex; flex-direction: column; gap: 10px; }
 .wx-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .wx-loc { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
@@ -780,6 +785,7 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
 .wx-drange { font-size: 11px; color: var(--text-soft); }
 .wx-drange b { color: var(--text); }
 
+/* Animasi SVG cuaca */
 .wx-sun { transform-origin: 32px 32px; animation: wx-spin 22s linear infinite; }
 .wx-cloud { animation: wx-float 4.2s ease-in-out infinite; }
 .wx-moon { transform-origin: 32px 32px; animation: wx-float 5s ease-in-out infinite; }
@@ -1015,7 +1021,6 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
   border: 1.8px solid var(--line);
   flex-shrink: 0;
 }
-
 
 /* ===== v11: Single-Frame Photo Widget (.pframe) ===== */
 .pframe {

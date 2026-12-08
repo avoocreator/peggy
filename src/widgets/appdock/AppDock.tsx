@@ -168,6 +168,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const previewOpenRef = useRef(false);
   previewOpenRef.current = Boolean(preview);
 
+  // Satu sumber kebenaran untuk status expanded dock -> hilangkan race condition klik kanan & tombol X preview!
   const anyPopupOpen = Boolean(preview || ctx || flyout);
   useEffect(() => {
     if (!standalone) return;
@@ -177,7 +178,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     }
   }, [anyPopupOpen, standalone]);
 
-  // Notifikasi
+  // Dengarkan notifikasi sistem untuk Pusat Notifikasi Pegboard (klik jam)
   useEffect(() => {
     const un = onEvent<SysNotification>('sys:notify', (n) => {
       setNotifs((cur) => [n, ...cur].slice(0, 20));
@@ -430,10 +431,10 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     setCtx(null);
     if (it.windows.length === 1) {
       const targetId = it.windows[0].id;
+      setPreview(null);
       void toggleOrActivateWindow(targetId).then((minimized) => {
         if (minimized) sfx('paper-peel', { gain: 0.65 });
       });
-      setPreview(null);
     } else if (it.windows.length > 1) {
       const activeIdx = it.windows.findIndex((w) => w.active);
       if (preview?.itemKey === it.key) {
@@ -875,7 +876,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
             <div className="md-fly-head">
               <b>Notifikasi</b>
               {notifs.length > 0 && (
-                <button className="md-fly-mini" onClick={() => { sfx('paper-crumple', { gain: .5 }); setNotifs([]); setUnread(0); }}>
+                <button className="md-fly-mini" onClick={() => { sfx('paper-crumple', { gain: .5 }); setNotifs([]); setUnread(0); emit('notify:clear', true); }}>
                   Hapus semua
                 </button>
               )}

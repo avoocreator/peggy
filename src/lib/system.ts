@@ -103,6 +103,6 @@ export const quickToggle = async (name: 'dark' | 'dnd' | 'screenshot' | 'lock', 
   return invoke<QuickState>('quick_toggle', { name, on }).catch(() => ({ dark: null, dnd: null }));
 };
 
-// Notifikasi
+// ---------- Pegboard Notifications ----------
 export interface SysNotification { id: string; app: string; title: string; body: string; timestamp: number }
 
