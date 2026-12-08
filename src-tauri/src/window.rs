@@ -76,6 +76,40 @@ mod win32 {
     use windows::Win32::Foundation::*;
     use windows::Win32::UI::WindowsAndMessaging::*;
 
+    fn apply_toolwindow_style(hwnd: HWND) {
+        unsafe {
+            if hwnd.0.is_null() { return; }
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            let next = (ex | WS_EX_TOOLWINDOW.0 as i32) & !(WS_EX_APPWINDOW.0 as i32);
+            if next != ex {
+                let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, next);
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND::default(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+        }
+    }
+
+    pub fn hide_from_capture_list() {
+        unsafe {
+            if let Ok(h) = FindWindowW(PCWSTR::null(), w!("Peg-Dock")) {
+                apply_toolwindow_style(h);
+            }
+            if let Ok(h) = FindWindowW(PCWSTR::null(), w!("Peg-Dock Bar")) {
+                apply_toolwindow_style(h);
+            }
+            if let Ok(h) = FindWindowW(PCWSTR::null(), w!("Catat cepat")) {
+                apply_toolwindow_style(h);
+            }
+        }
+    }
+
     pub fn attach_to_desktop_owner() {
         unsafe {
             let Ok(main_hwnd) = FindWindowW(PCWSTR::null(), w!("Peg-Dock")) else { return };
@@ -246,6 +280,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(windows)]
     {
         win32::attach_to_desktop_owner();
+        win32::hide_from_capture_list();
         win32::raise_dock_topmost();
 
         // Watcher
