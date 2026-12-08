@@ -7,14 +7,12 @@ import {
   getStatus, setVolume, listWifiNetworks, connectWifi, disconnectWifi, openWindowsSettings,
   OpenWindow, SysStatus, WifiNetwork, SysNotification,
 } from '../../lib/system';
-import { pickPath } from '../../lib/files';
 import { emit, onEvent, isTauri } from '../../lib/tauri';
 import { sfx } from '../../audio/engine';
 
 const HUES = [12, 38, 150, 200, 265, 330];
 const hue = (s: string) => HUES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
 const exeName = (p: string) => (p.split(/[\\/]/).pop() ?? p).toLowerCase();
-const baseName = (p: string) => (p.split(/[\\/]/).pop() ?? p).replace(/\.(exe|lnk|desktop)$/i, '');
 
 interface Item {
   key: string;
@@ -472,11 +470,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     if (!ctx && !flyout) closePreviewSoon();
   };
 
-  const add = async () => {
-    sfx('click');
-    const p = await pickPath(false);
-    if (p) syncPin(p, baseName(p));
-  };
+
 
   const refreshWifi = async () => {
     setWifiBusy(true);
@@ -775,12 +769,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
           {runningOnly.map((it) => (
             <DockTile key={it.key} it={it} setRef={bindRef(it.key)} onEnter={openPreview} onLeave={closePreviewSoon} onClickTile={handleTileClick} onContext={handleContext} />
           ))}
-          {(pinned.length > 0 || runningOnly.length > 0) && <i className="md-sep" aria-hidden="true" />}
-          <div ref={bindRef('__add')} className="md-item add" onPointerEnter={() => { sfx('hover', { gain: .2 }); closePreviewSoon(); }}>
-            <span className="md-tip">Pin aplikasi</span>
-            <button className="md-btn plus" onClick={add} aria-label="pin aplikasi" title="pin aplikasi">+</button>
-            <span className="md-dot" aria-hidden="true" />
-          </div>
+
         </div>
 
         <i className="md-sep" aria-hidden="true" />
