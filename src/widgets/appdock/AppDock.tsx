@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../../store/store';
 import { addDockApp, removeDockApp, updateSettings, toast } from '../../store/actions';
 import {
-  listWindows, activateWindow, closeWindow, killWindowProcess, launchApp, launchExe,
+  listWindows, activateWindow, toggleOrActivateWindow, closeWindow, killWindowProcess, launchApp, launchExe,
   appIcon, windowPreview, openStartMenu, openSearch, toggleBoard, dockSetExpanded,
   getStatus, setVolume, listWifiNetworks, connectWifi, disconnectWifi, openWindowsSettings,
   OpenWindow, SysStatus, WifiNetwork, SysNotification,
@@ -431,7 +431,10 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const handleTileClick = (it: Item, el: HTMLDivElement | null) => {
     setCtx(null);
     if (it.windows.length === 1) {
-      activateWindow(it.windows[0].id);
+      const targetId = it.windows[0].id;
+      void toggleOrActivateWindow(targetId).then((minimized) => {
+        if (minimized) sfx('paper-peel', { gain: 0.65 });
+      });
       setPreview(null);
     } else if (it.windows.length > 1) {
       const activeIdx = it.windows.findIndex((w) => w.active);

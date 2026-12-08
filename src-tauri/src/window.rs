@@ -304,6 +304,7 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             let mut last_hover = Instant::now();
             loop {
                 std::thread::sleep(Duration::from_millis(55));
+                desk::record_foreground();
                 let Some(dock) = h_dock.get_webview_window(DOCK) else { continue };
                 let mx = MON_X.load(Ordering::SeqCst);
                 let my = MON_Y.load(Ordering::SeqCst);

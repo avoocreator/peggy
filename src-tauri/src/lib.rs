@@ -64,6 +64,7 @@ pub fn run() {
             restart_app,
             desk::list_windows,
             desk::activate_window,
+            desk::toggle_or_activate_window,
             desk::close_window,
             desk::kill_window_process,
             desk::app_icon,

@@ -26,6 +26,9 @@ pub fn list_windows() -> Vec<OpenWindow> { imp::list_windows() }
 #[tauri::command]
 pub fn activate_window(id: isize) { imp::activate(id) }
 #[tauri::command]
+pub fn toggle_or_activate_window(id: isize) -> bool { imp::toggle_or_activate(id) }
+pub fn record_foreground() { imp::record_foreground() }
+#[tauri::command]
 pub fn close_window(id: isize) -> Result<(), String> { imp::close(id) }
 #[tauri::command]
 pub fn kill_window_process(id: isize) -> Result<(), String> { imp::kill_process(id) }
@@ -289,6 +292,36 @@ mod imp {
         out
     }
 
+    static LAST_FG_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+    pub fn record_foreground() {
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.0.is_null() { return; }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(fg, Some(&mut pid));
+            if pid == std::process::id() {
+                // If user clicked the dock bar itself, preserve LAST_FG_HWND so click-to-minimize knows what was focused right before.
+                // If user clicked the Peg-Dock desktop board ("Peg-Dock"), clear LAST_FG_HWND because focus moved away from app windows.
+                let mut tbuf = [0u16; 64];
+                let n = GetWindowTextW(fg, &mut tbuf) as usize;
+                let title = String::from_utf16_lossy(&tbuf[..n]);
+                if title != "Peg-Dock Bar" {
+                    LAST_FG_HWND.store(0, Ordering::SeqCst);
+                }
+                return;
+            }
+            let mut cbuf = [0u16; 64];
+            let cn = GetClassNameW(fg, &mut cbuf) as usize;
+            let cls = String::from_utf16_lossy(&cbuf[..cn]);
+            if cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" {
+                LAST_FG_HWND.store(0, Ordering::SeqCst);
+                return;
+            }
+            LAST_FG_HWND.store(fg.0 as isize, Ordering::SeqCst);
+        }
+    }
+
     pub fn activate(id: isize) {
         let h = hwnd_of(id);
         unsafe {
@@ -297,6 +330,24 @@ mod imp {
             SwitchToThisWindow(h.0, 1);
             let _ = BringWindowToTop(h);
             let _ = SetForegroundWindow(h);
+            LAST_FG_HWND.store(id, Ordering::SeqCst);
+        }
+    }
+
+    pub fn toggle_or_activate(id: isize) -> bool {
+        let h = hwnd_of(id);
+        unsafe {
+            if !IsWindow(h).as_bool() { return false; }
+            let cur_fg = GetForegroundWindow().0 as isize;
+            let last_fg = LAST_FG_HWND.load(Ordering::SeqCst);
+            let is_focused = (cur_fg == id || last_fg == id) && !IsIconic(h).as_bool();
+            if is_focused {
+                let _ = ShowWindow(h, SW_MINIMIZE);
+                LAST_FG_HWND.store(0, Ordering::SeqCst);
+                return true;
+            }
+            activate(id);
+            false
         }
     }
 
@@ -766,6 +817,8 @@ mod imp {
     use super::*;
     pub fn list_windows() -> Vec<OpenWindow> { vec![] }
     pub fn activate(_: isize) {}
+    pub fn toggle_or_activate(_: isize) -> bool { false }
+    pub fn record_foreground() {}
     pub fn close(_: isize) -> Result<(), String> { Ok(()) }
     pub fn kill_process(_: isize) -> Result<(), String> { Ok(()) }
     pub fn icon(_: &str) -> Option<String> { None }
