@@ -8,6 +8,7 @@ const LS_KEY = 'peg-dock:state';
 let timer: number | undefined;
 let pending = false;
 let saving = false;
+let loadFailed = false;
 
 export interface LoadResult { data: AppData; recovered: boolean }
 
@@ -15,8 +16,13 @@ export async function loadData(): Promise<LoadResult> {
   if (isTauri) {
     try {
       const r = await invoke<{ json: string | null; recovered: boolean }>('load_state');
+      loadFailed = false;
       if (r.json) return { data: migrate(JSON.parse(r.json)), recovered: r.recovered };
-    } catch (e) { console.error('load_state', e); }
+    } catch (e) {
+      loadFailed = true;
+      console.error('load_state', e);
+      void invoke('log_startup_error', { msg: String(e) }).catch(() => {});
+    }
     return { data: migrate(null), recovered: false };
   }
   try {
@@ -27,7 +33,7 @@ export async function loadData(): Promise<LoadResult> {
 }
 
 async function writeNow(): Promise<void> {
-  if (saving) { pending = true; return; }
+  if (loadFailed || saving) { if (!loadFailed) pending = true; return; }
   saving = true;
   pending = false;
   const json = JSON.stringify(getState().data);
@@ -53,6 +59,7 @@ export function flushSave(): Promise<void> {
 }
 
 export function startAutosave(): () => void {
+  if (loadFailed) return () => {};
   const un = subscribeData(() => {
     window.clearTimeout(timer);
     timer = window.setTimeout(writeNow, 500);

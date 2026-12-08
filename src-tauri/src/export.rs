@@ -2,10 +2,10 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::Ordering;
-use tauri::State;
+use tauri::AppHandle;
 use zip::write::SimpleFileOptions;
 
-use crate::storage::{DataDir, IMPORTED};
+use crate::storage::{ensure_dir, IMPORTED};
 
 fn add_dir(zw: &mut zip::ZipWriter<File>, base: &Path, sub: &str) -> Result<(), String> {
     let dir = base.join(sub);
@@ -24,8 +24,8 @@ fn add_dir(zw: &mut zip::ZipWriter<File>, base: &Path, sub: &str) -> Result<(), 
 }
 
 #[tauri::command]
-pub async fn export_zip(dir: State<'_, DataDir>, dest: String) -> Result<(), String> {
-    let base = dir.0.clone();
+pub async fn export_zip(app: AppHandle, dest: String) -> Result<(), String> {
+    let base = ensure_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         let f = File::create(&dest).map_err(|e| e.to_string())?;
         let mut zw = zip::ZipWriter::new(f);
@@ -42,9 +42,25 @@ pub async fn export_zip(dir: State<'_, DataDir>, dest: String) -> Result<(), Str
 }
 
 #[tauri::command]
-pub async fn import_zip(dir: State<'_, DataDir>, src: String) -> Result<(), String> {
-    let base = dir.0.clone();
+pub async fn import_zip(app: AppHandle, src: String) -> Result<(), String> {
+    let base = ensure_dir(&app)?;
     let r = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let is_json = Path::new(&src)
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|s| s.eq_ignore_ascii_case("json"))
+            .unwrap_or(false);
+        if is_json {
+            let raw = fs::read_to_string(&src).map_err(|e| e.to_string())?;
+            let state = raw.trim_start_matches('\u{feff}');
+            let val: serde_json::Value = serde_json::from_str(state).map_err(|_| "file json rusak".to_string())?;
+            if !val.is_object() {
+                return Err("format json tidak valid".into());
+            }
+            let _ = fs::copy(base.join("state.json"), base.join("backups").join("state-before-import.json"));
+            fs::write(base.join("state.json"), state).map_err(|e| e.to_string())?;
+            return Ok(());
+        }
         let mut za = zip::ZipArchive::new(File::open(&src).map_err(|e| e.to_string())?).map_err(|_| "bukan file zip yang valid".to_string())?;
         let mut state = String::new();
         za.by_name("state.json").map_err(|_| "state.json tidak ada di zip".to_string())?

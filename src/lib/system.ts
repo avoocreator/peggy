@@ -29,7 +29,7 @@ export async function exportZip(): Promise<string | null> {
 export async function importZip(): Promise<boolean> {
   if (!isTauri) return false;
   const { open } = await import('@tauri-apps/plugin-dialog');
-  const p = await open({ multiple: false, filters: [{ name: 'Zip', extensions: ['zip'] }] });
+  const p = await open({ multiple: false, filters: [{ name: 'Cadangan Peg-Dock', extensions: ['zip', 'json'] }] });
   if (typeof p !== 'string') return false;
   await invoke('import_zip', { src: p });
   return true;

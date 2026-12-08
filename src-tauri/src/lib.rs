@@ -39,6 +39,7 @@ pub fn run() {
         .on_window_event(|win, event| window::on_window_event(win, event))
         .invoke_handler(tauri::generate_handler![
             storage::load_state,
+            storage::log_startup_error,
             storage::save_state,
             storage::read_cache,
             storage::write_cache,
