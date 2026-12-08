@@ -59,11 +59,17 @@ export function usePhotoUrl(file: string | null): string | null {
 // Drag Drop
 async function handleDrop(items: { path: string; file?: File }[], cx: number, cy: number) {
   const el = document.elementFromPoint(cx, cy) as HTMLElement | null;
+  const photoEl = el?.closest('[data-photo-widget]') as HTMLElement | null;
   const slotEl = el?.closest('[data-slot]') as HTMLElement | null;
   const st = clientToStage(cx, cy);
   let n = 0;
   for (const it of items) {
     const name = it.path.split(/[\\/]/).pop() ?? it.path;
+    if (photoEl && IMG.test(name)) {
+      const f = await importPhoto(it.file ?? it.path);
+      if (f) { window.dispatchEvent(new CustomEvent('pp:photo-drop', { detail: { id: photoEl.dataset.photoWidget, file: f } })); }
+      continue;
+    }
     if (slotEl && IMG.test(name)) {
       const f = await importPhoto(it.file ?? it.path);
       if (f) { setPolaroid(slotEl.dataset.slot!, { file: f }); window.dispatchEvent(new CustomEvent('pp:shot', { detail: slotEl.dataset.slot })); }

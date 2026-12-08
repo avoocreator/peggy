@@ -1,101 +1,216 @@
 import { useEffect, useRef, useState } from 'react';
 import { useData } from '../../store/store';
-import { setPolaroid } from '../../store/actions';
+import { useWData } from '../../store/wdata';
 import { importPhoto, pickPath, usePhotoUrl } from '../../lib/files';
 import { isTauri } from '../../lib/tauri';
 import { T } from '../../lib/strings';
 import { sfx } from '../../audio/engine';
-import type { PhotoFrameStyle, PolaroidSlot } from '../../store/schema';
+import type { PhotoFrameStyle, WidgetInst } from '../../store/schema';
 
-const PEG = ['#f08bb4', '#6aa8f0', '#7ac07a', '#f5b81c'];
-const ROT = [-3, 2.5, -1.5, 3.2];
-
-const FRAME_STYLES: { id: PhotoFrameStyle; name: string; icon: string }[] = [
-  { id: 'polaroid', name: 'Polaroid', icon: '▭' },
-  { id: 'none', name: 'Tanpa frame', icon: '◻' },
-  { id: 'classic', name: 'Frame biasa', icon: '▣' },
-  { id: 'washi', name: 'Washi tape', icon: '▨' },
-  { id: 'pushpin', name: 'Paku payung', icon: '📌' },
-  { id: 'wood', name: 'Bingkai kayu', icon: '▤' },
-  { id: 'film', name: 'Film strip', icon: '🎞' },
-];
-
-const Placeholder = ({ i }: { i: number }) => {
-  const k = i % 4;
-  return (
-    <svg viewBox="0 0 90 70" preserveAspectRatio="xMidYMid slice">
-      {k === 0 && <><rect width="90" height="38" fill="#f5a623" /><rect y="38" width="90" height="32" fill="#4a90d9" /></>}
-      {k === 1 && <><rect width="90" height="70" fill="#f6c3d6" /><circle cx="45" cy="35" r="17" fill="#fff" /><circle cx="45" cy="35" r="9" fill="#f5b81c" /></>}
-      {k === 2 && <><rect width="90" height="70" fill="#bfd8ee" /><path d="M0 70C10 36 42 26 64 36 78 42 86 54 90 70z" fill="#4c7a43" /></>}
-      {k === 3 && <><rect width="90" height="70" fill="#ffe9a8" /><circle cx="64" cy="22" r="10" fill="#f08a4b" /><path d="M0 70l26-30 18 18 14-12 32 24z" fill="#8a6fb8" /></>}
-    </svg>
-  );
-};
-
-function Slot({ s, i }: { s: PolaroidSlot; i: number }) {
-  const url = usePhotoUrl(s.file);
-  const [shot, setShot] = useState(false);
-  const [edit, setEdit] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const frame: PhotoFrameStyle = s.frame ?? 'polaroid';
-  const curStyle = FRAME_STYLES.find((f) => f.id === frame) ?? FRAME_STYLES[0];
-
-  const flash = () => { setShot(true); window.setTimeout(() => setShot(false), 520); };
-  useEffect(() => {
-    const h = (e: Event) => { if ((e as CustomEvent).detail === s.id) { flash(); sfx('shutter'); } };
-    window.addEventListener('pp:shot', h); return () => window.removeEventListener('pp:shot', h);
-  }, [s.id]);
-
-  const choose = async () => {
-    if (isTauri) { const p = await pickPath(false, true); if (!p) return; const f = await importPhoto(p); if (f) { setPolaroid(s.id, { file: f }); flash(); sfx('shutter'); } }
-    else fileRef.current?.click();
-  };
-
-  const nextFrame = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const idx = FRAME_STYLES.findIndex((f) => f.id === frame);
-    const nxt = FRAME_STYLES[(idx + 1) % FRAME_STYLES.length];
-    setPolaroid(s.id, { frame: nxt.id });
-    sfx('tick', { gain: .9 });
-  };
-
-  const x = 6 + i * 113 + (i % 2) * 4;
-  const showCap = frame === 'polaroid' || frame === 'classic' || frame === 'film';
-
-  return (
-    <div className={`pola f-${frame} ${shot ? 'shot' : ''}`} data-slot={s.id} style={{ left: x, ['--r2' as string]: `${-ROT[i] * 1.6}deg`, transform: `rotate(${ROT[i]}deg)` }}
-      onMouseEnter={() => sfx('tick', { gain: .5 })}>
-      {frame === 'polaroid' && <i className="pegc" style={{ background: PEG[i] }} />}
-      {frame === 'washi' && <><i className="washi-l" /><i className="washi-r" /></>}
-      {frame === 'pushpin' && <i className="pushpin-dot" style={{ background: PEG[i] }} />}
-      <button className="stbtn" aria-label={`ganti gaya bingkai (${curStyle.name})`} title={`Gaya: ${curStyle.name} — klik untuk ganti`} onClick={nextFrame}>
-        {curStyle.icon}
-      </button>
-      {s.file && <button className="x rm" aria-label="kosongkan foto" onClick={(e) => { e.stopPropagation(); setPolaroid(s.id, { file: null }); sfx('paper-peel'); }}>✕</button>}
-      <div className="ph" onClick={choose} title="klik atau seret foto ke sini">
-        {s.file && url ? <img src={url} alt={s.caption || 'foto'} draggable={false} /> : <Placeholder i={i} />}
-      </div>
-      <input ref={fileRef} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const d = await importPhoto(f); if (d) { setPolaroid(s.id, { file: d }); flash(); sfx('shutter'); } } e.target.value = ''; }} />
-      {showCap && (
-        <div className="cap" onClick={() => setEdit(true)}>
-          {edit
-            ? <input autoFocus maxLength={22} defaultValue={s.caption} onBlur={(e) => { setEdit(false); setPolaroid(s.id, { caption: e.target.value }); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).blur()} />
-            : s.caption || <span className="p">{T.polaroidCaption}</span>}
-        </div>
-      )}
-    </div>
-  );
+interface SinglePhotoState {
+  file: string | null;
+  caption: string;
+  frame: PhotoFrameStyle;
 }
 
-export function Polaroids() {
-  const slots = useData((d) => d.polaroids);
-  const hasHanging = slots.some((s) => (s.frame ?? 'polaroid') === 'polaroid');
+const FRAME_STYLES: { id: PhotoFrameStyle; name: string; swatch: string }[] = [
+  { id: 'polaroid', name: 'Polaroid', swatch: '#ffffff' },
+  { id: 'none', name: 'Tanpa frame', swatch: '#cbd5e1' },
+  { id: 'classic', name: 'Bingkai klasik', swatch: '#f5f0e4' },
+  { id: 'washi', name: 'Washi tape', swatch: '#f7c6d4' },
+  { id: 'pushpin', name: 'Paku payung', swatch: '#f5b81c' },
+  { id: 'wood', name: 'Bingkai kayu', swatch: '#b97b42' },
+  { id: 'film', name: 'Film strip', swatch: '#22262e' },
+];
+
+const Placeholder = () => (
+  <svg viewBox="0 0 180 140" preserveAspectRatio="xMidYMid slice" className="pf-ph-svg">
+    <rect width="180" height="82" fill="#f7c96d" />
+    <rect y="82" width="180" height="58" fill="#5c9ce6" />
+    <circle cx="132" cy="36" r="18" fill="#fff4c4" />
+    <path d="M0 140 L52 78 L94 114 L126 86 L180 140 Z" fill="#3a6fa8" opacity="0.88" />
+    <path d="M0 140 L36 102 L72 140 Z" fill="#274e7a" opacity="0.82" />
+  </svg>
+);
+
+export function Polaroids({ inst }: { inst: WidgetInst }) {
+  // Preserve legacy first polaroid photo if an existing board already had one
+  const legacyFirst = useData((d) => d.polaroids?.[0]);
+  const [photo, setPhoto] = useWData<SinglePhotoState>(inst.id, {
+    file: legacyFirst?.file ?? null,
+    caption: legacyFirst?.caption ?? '',
+    frame: legacyFirst?.frame ?? 'polaroid',
+  });
+
+  const url = usePhotoUrl(photo.file);
+  const [shot, setShot] = useState(false);
+  const [editCap, setEditCap] = useState(false);
+  const [pickingFrame, setPickingFrame] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const frame: PhotoFrameStyle = photo.frame ?? 'polaroid';
+  const curStyle = FRAME_STYLES.find((f) => f.id === frame) ?? FRAME_STYLES[0];
+  const showCap = frame === 'polaroid' || frame === 'classic' || frame === 'film';
+
+  const flash = () => {
+    setShot(true);
+    window.setTimeout(() => setShot(false), 500);
+  };
+
+  useEffect(() => {
+    const onDropPhoto = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; file: string }>).detail;
+      if (detail?.id === inst.id && detail.file) {
+        setPhoto({ ...photo, file: detail.file });
+        flash();
+        sfx('shutter');
+      }
+    };
+    window.addEventListener('pp:photo-drop', onDropPhoto);
+    return () => window.removeEventListener('pp:photo-drop', onDropPhoto);
+  }, [inst.id, photo, setPhoto]);
+
+  const choose = async () => {
+    setPickingFrame(false);
+    if (isTauri) {
+      const p = await pickPath(false, true);
+      if (!p) return;
+      const f = await importPhoto(p);
+      if (f) {
+        setPhoto({ ...photo, file: f });
+        flash();
+        sfx('shutter');
+      }
+    } else {
+      fileRef.current?.click();
+    }
+  };
+
   return (
-    <div className="polas">
-      {hasHanging && (
-        <svg className="string" width="470" height="60" viewBox="0 0 470 60"><path d="M0 8Q235 46 470 6" stroke="var(--line)" strokeWidth="2.500" fill="none" /></svg>
+    <div
+      className={`pframe f-${frame} ${shot ? 'shot' : ''} ${pickingFrame ? 'menu-open' : ''}`}
+      data-photo-widget={inst.id}
+      onMouseLeave={() => setPickingFrame(false)}
+    >
+      {frame === 'washi' && (
+        <>
+          <i className="pf-washi-l" aria-hidden="true" />
+          <i className="pf-washi-r" aria-hidden="true" />
+        </>
       )}
-      {slots.map((s, i) => <Slot key={s.id} s={s} i={i} />)}
+      {frame === 'pushpin' && <i className="pf-pin" aria-hidden="true" />}
+
+      <div className="pf-tools" onPointerDown={(e) => e.stopPropagation()}>
+        <button
+          className={`pf-tbtn ${pickingFrame ? 'on' : ''}`}
+          title={`Bingkai: ${curStyle.name} — klik untuk pilih gaya`}
+          aria-label="pilih gaya bingkai foto"
+          onClick={(e) => {
+            e.stopPropagation();
+            sfx('click');
+            setPickingFrame((v) => !v);
+          }}
+        >
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" /><rect x="7" y="7" width="10" height="10" rx="1" /></svg>
+        </button>
+        <button
+          className="pf-tbtn"
+          title="Pilih / ganti foto"
+          aria-label="pilih foto"
+          onClick={(e) => {
+            e.stopPropagation();
+            void choose();
+          }}
+        >
+          <svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13.5" r="3" /></svg>
+        </button>
+        {photo.file && (
+          <button
+            className="pf-tbtn danger"
+            title="Kosongkan foto"
+            aria-label="kosongkan foto"
+            onClick={(e) => {
+              e.stopPropagation();
+              setPhoto({ ...photo, file: null });
+              sfx('paper-peel');
+            }}
+          >
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        )}
+      </div>
+
+      {pickingFrame && (
+        <div className="pf-popover" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+          <div className="pf-pop-title">Gaya bingkai</div>
+          <div className="pf-swatches">
+            {FRAME_STYLES.map((st) => (
+              <button
+                key={st.id}
+                className={`pf-sw ${frame === st.id ? 'on' : ''}`}
+                onClick={() => {
+                  setPhoto({ ...photo, frame: st.id });
+                  sfx('tick', { gain: 0.9 });
+                  setPickingFrame(false);
+                }}
+              >
+                <i style={{ background: st.swatch }} />
+                <span>{st.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="pf-img" onClick={() => void choose()} title="Klik atau seret foto ke sini">
+        {photo.file && url ? (
+          <img src={url} alt={photo.caption || 'foto'} draggable={false} />
+        ) : (
+          <div className="pf-empty">
+            <Placeholder />
+            <span className="pf-hint">klik / seret foto</span>
+          </div>
+        )}
+      </div>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            const d = await importPhoto(f);
+            if (d) {
+              setPhoto({ ...photo, file: d });
+              flash();
+              sfx('shutter');
+            }
+          }
+          e.target.value = '';
+        }}
+      />
+
+      {showCap && (
+        <div className="pf-cap" onClick={() => setEditCap(true)}>
+          {editCap ? (
+            <input
+              autoFocus
+              maxLength={28}
+              defaultValue={photo.caption}
+              onPointerDown={(e) => e.stopPropagation()}
+              onBlur={(e) => {
+                setEditCap(false);
+                setPhoto({ ...photo, caption: e.target.value });
+              }}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && (e.target as HTMLInputElement).blur()}
+            />
+          ) : (
+            photo.caption || <span className="p">{T.polaroidCaption}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

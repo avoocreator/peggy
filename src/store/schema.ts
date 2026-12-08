@@ -131,7 +131,7 @@ export function defaultData(): AppData {
 
 export const STAGE = { w: 1600, h: 900 };
 export const WIDGET_SIZE: Record<WidgetType, { w: number; h: number }> = {
-  shelf: { w: 420, h: 140 }, polaroids: { w: 440, h: 225 }, date: { w: 180, h: 40 }, clock: { w: 84, h: 40 },
+  shelf: { w: 420, h: 140 }, polaroids: { w: 220, h: 250 }, date: { w: 180, h: 40 }, clock: { w: 84, h: 40 },
   todo: { w: 330, h: 470 }, calendar: { w: 320, h: 650 }, radio: { w: 270, h: 285 }, windowRoom: { w: 170, h: 290 },
   brand: { w: 220, h: 280 }, progress: { w: 320, h: 130 }, journal: { w: 84, h: 104 }, pet: { w: 0, h: 0 },
   status: { w: 330, h: 128 },
@@ -141,7 +141,7 @@ export const WIDGET_SIZE: Record<WidgetType, { w: number; h: number }> = {
 };
 export const DEFAULT_LAYOUT: Record<string, { x: number; y: number; w: number; h: number }> = {
   shelf: { x: 2.5, y: 2.7, w: 420, h: 140 },
-  polaroids: { x: 30.6, y: 2.2, w: 440, h: 225 },
+  polaroids: { x: 52, y: 2.2, w: 220, h: 250 },
   datePill: { x: 60.3, y: 3.2, w: 180, h: 40 },
   clockPill: { x: 72.2, y: 3.2, w: 84, h: 40 },
   todo: { x: 2.5, y: 20.6, w: 330, h: 470 },

@@ -1016,3 +1016,205 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
   flex-shrink: 0;
 }
 
+
+/* ===== v11: Single-Frame Photo Widget (.pframe) ===== */
+.pframe {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  transition: transform var(--spring-floaty-ms) var(--spring-floaty), box-shadow .2s;
+}
+.pframe.shot { animation: shot .48s var(--spring-bouncy); }
+.pframe .pf-img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+  background: var(--paper-2);
+}
+.pframe .pf-img img,
+.pframe .pf-ph-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pframe .pf-empty {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.pframe .pf-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  background: rgba(255, 253, 248, .92);
+  color: #1e2436;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .18);
+}
+.pframe .pf-cap {
+  font-family: var(--font-hand);
+  font-size: 18px;
+  text-align: center;
+  margin-top: 6px;
+  min-height: 24px;
+  line-height: 1.15;
+  color: #2b2118;
+  cursor: text;
+}
+.pframe .pf-cap input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font: inherit;
+  color: inherit;
+  outline: none;
+  user-select: text;
+}
+.pframe .pf-cap .p { opacity: .4; }
+
+/* Frame 1: Polaroid */
+.pframe.f-polaroid {
+  background: #ffffff;
+  border: var(--stroke) solid var(--line);
+  border-radius: 6px;
+  padding: 12px 12px 10px;
+  box-shadow: var(--hard);
+}
+.pframe.f-polaroid .pf-img {
+  border: 2px solid var(--line);
+  border-radius: 3px;
+}
+
+/* Frame 2: Tanpa frame (Borderless clean rounded) */
+.pframe.f-none {
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .24);
+}
+.pframe.f-none .pf-img {
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, .28);
+}
+
+/* Frame 3: Bingkai klasik (Gallery mat) */
+.pframe.f-classic {
+  background: #f6f1e6;
+  border: 6px solid #22283a;
+  border-radius: 6px;
+  padding: 12px 12px 8px;
+  box-shadow: var(--hard), inset 0 0 0 2px rgba(0, 0, 0, .08);
+}
+.pframe.f-classic .pf-img {
+  border: 2px solid #22283a;
+}
+
+/* Frame 4: Washi tape */
+.pframe.f-washi {
+  background: #fffdf8;
+  border: 2.5px solid var(--line);
+  border-radius: 4px;
+  padding: 8px;
+  box-shadow: var(--hard);
+}
+.pframe.f-washi .pf-img {
+  border-radius: 2px;
+}
+.pframe .pf-washi-l,
+.pframe .pf-washi-r {
+  position: absolute;
+  top: -10px;
+  width: 54px;
+  height: 18px;
+  z-index: 4;
+  border: 1.5px solid rgba(30, 36, 54, .28);
+  pointer-events: none;
+}
+.pframe .pf-washi-l {
+  left: -10px;
+  background: rgba(246, 179, 200, .82);
+  transform: rotate(-28deg);
+}
+.pframe .pf-washi-r {
+  right: -10px;
+  background: rgba(255, 217, 114, .82);
+  transform: rotate(28deg);
+}
+
+/* Frame 5: Paku payung */
+.pframe.f-pushpin {
+  background: #fffdf8;
+  border: var(--stroke) solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: var(--hard);
+}
+.pframe.f-pushpin .pf-img {
+  border-radius: 6px;
+  border: 2px solid var(--line);
+}
+.pframe .pf-pin {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe680, #f5b418 65%, #c98508);
+  border: 2.5px solid var(--line);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .25);
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* Frame 6: Bingkai kayu */
+.pframe.f-wood {
+  background: linear-gradient(135deg, #c68649, #9b5e2b);
+  border: 3px solid #3f2410;
+  border-radius: 8px;
+  padding: 13px;
+  box-shadow: var(--hard), inset 0 0 0 3px rgba(255, 224, 182, .25);
+}
+.pframe.f-wood .pf-img {
+  border: 3px solid #f7efe2;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .25);
+}
+
+/* Frame 7: Film strip */
+.pframe.f-film {
+  background: #1d2028;
+  border: var(--stroke) solid #0d1016;
+  border-radius: 6px;
+  padding: 18px 14px 10px;
+  box-shadow: var(--hard);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 12px, rgba(255,255,255,.78) 12px 20px, transparent 20px 28px),
+    repeating-linear-gradient(90deg, transparent 0 12px, rgba(255,255,255,.78) 12px 20px, transparent 20px 28px);
+  background-size: 100% 7px, 100% 7px;
+  background-position: 0 5px, 0 calc(100% - 5px);
+  background-repeat: no-repeat;
+}
+.pframe.f-film .pf-img {
+  border: 2px solid #0d1016;
+}
+.pframe.f-film .pf-cap {
+  color: #f3e4b2;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
