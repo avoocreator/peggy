@@ -15,7 +15,14 @@ pub fn run_taskbar_watchdog(pid: u32, orig_state: u32) {
 
 #[tauri::command]
 fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
+    desk::restore_taskbar();
     app.restart()
+}
+
+#[tauri::command]
+fn exit_app(app: tauri::AppHandle) {
+    desk::restore_taskbar();
+    app.exit(0);
 }
 
 pub fn run() {
@@ -67,6 +74,7 @@ pub fn run() {
             window::list_monitors,
             window::move_to_monitor,
             restart_app,
+            exit_app,
             desk::list_windows,
             desk::activate_window,
             desk::toggle_or_activate_window,

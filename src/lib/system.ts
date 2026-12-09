@@ -42,6 +42,7 @@ export async function importAudioFile(): Promise<string | null> {
   return invoke<string>('import_audio', { path: p });
 }
 export async function relaunchApp(): Promise<void> { if (isTauri) await invoke('restart_app'); else location.reload(); }
+export async function exitApp(): Promise<void> { if (isTauri) await invoke('exit_app'); else window.close(); }
 
 // Sistem
 export interface OpenWindow { id: number; title: string; exe: string; name: string; icon: string | null; active: boolean }
