@@ -4,6 +4,7 @@ mod desk;
 mod export;
 mod extra;
 mod files;
+mod github;
 mod photos;
 mod storage;
 mod tray;
@@ -65,6 +66,7 @@ pub fn run() {
             files::open_folder,
             photos::import_photo,
             calendar::fetch_ical,
+            github::fetch_github,
             export::export_zip,
             export::import_zip,
             window::toggle_board,
