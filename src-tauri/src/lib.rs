@@ -9,6 +9,10 @@ mod storage;
 mod tray;
 mod window;
 
+pub fn run_taskbar_watchdog(pid: u32, orig_state: u32) {
+    desk::run_taskbar_watchdog(pid, orig_state);
+}
+
 #[tauri::command]
 fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
     app.restart()
