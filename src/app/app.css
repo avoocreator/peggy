@@ -1224,6 +1224,59 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
   margin-bottom: 6px;
 }
 
+/* ===== v13: Wi-Fi Flyout Polish & Jitter-Free Dock Animations ===== */
+.md-item {
+  width: 52px;
+  transition: none;
+}
+.md-btn {
+  transition: transform 130ms cubic-bezier(.22, 1, .36, 1), box-shadow 140ms ease, background 120ms ease;
+}
+.md-sys-btn {
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.md-sys-btn:hover {
+  transform: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 2px 3.5px 0 var(--shadow);
+}
+.md-sys-btn:active {
+  transform: scale(.94);
+}
+button.md-stat {
+  transition: background .14s ease, border-color .14s ease, box-shadow .14s ease;
+}
+button.md-stat:hover {
+  transform: none;
+  background: var(--paper);
+  border-color: var(--line);
+  box-shadow: 1.5px 2px 0 var(--shadow);
+}
+button.md-stat:active {
+  transform: scale(.96);
+}
+.md-fly-mini {
+  transition: background .12s ease, color .12s ease, box-shadow .12s ease;
+}
+.md-fly-mini:hover {
+  transform: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 1.5px 2px 0 var(--shadow);
+}
+.md-fly-mini:active {
+  transform: scale(.95);
+}
+.md-preview-row .md-preview {
+  transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.md-preview-row .md-preview:hover {
+  transform: none;
+  box-shadow: 0 14px 26px -10px rgba(0,0,0,.45), 4px 6px 0 var(--shadow);
+  border-color: var(--accent);
+}
+
 /* Wi-Fi Flyout clean non-squished rows + Pegboard scrollbar */
 .md-wifi-flyout {
   width: 304px;

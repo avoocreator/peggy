@@ -348,24 +348,20 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       if (clientX === null || reduced) {
         el.style.setProperty('--s', '1');
         el.style.setProperty('--lift', '0px');
-        el.style.setProperty('--w', `${BASE_W}px`);
-        return;
+                return;
       }
       const rect = el.getBoundingClientRect();
       const center = rect.left + rect.width / 2;
       const dist = Math.abs(clientX - center);
       if (dist < RADIUS) {
         const wave = Math.cos((dist / RADIUS) * (Math.PI / 2));
-        const scale = 1 + MAX_BOOST * wave;
-        const lift = 15 * wave;
-        const w = BASE_W + 18 * wave;
+        const scale = 1 + 0.24 * wave;
+        const lift = 10 * wave;
         el.style.setProperty('--s', scale.toFixed(3));
         el.style.setProperty('--lift', `${lift.toFixed(1)}px`);
-        el.style.setProperty('--w', `${w.toFixed(1)}px`);
       } else {
         el.style.setProperty('--s', '1');
         el.style.setProperty('--lift', '0px');
-        el.style.setProperty('--w', `${BASE_W}px`);
       }
     });
   };
