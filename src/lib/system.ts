@@ -107,3 +107,40 @@ export const quickToggle = async (name: 'dark' | 'dnd' | 'screenshot' | 'lock', 
 // Notifikasi
 export interface SysNotification { id: string; app: string; title: string; body: string; timestamp: number }
 
+// GitHub
+export interface GhDay { date: string; count: number; level: number }
+export interface GhRepo { name: string; full_name: string; url: string; language: string; pushed_at: string; stars: number }
+export interface GhCommit { sha: string; message: string; repo: string; url: string; date: string }
+export interface GitHubPayload { username: string; profile_url: string; days: GhDay[]; repos: GhRepo[]; commits: GhCommit[] }
+
+export async function fetchGitHub(username: string, token?: string): Promise<GitHubPayload> {
+  if (isTauri) {
+    return invoke<GitHubPayload>('fetch_github', { username, token: token || null });
+  }
+  const clean = username.trim().replace(/^@/, '') || 'octocat';
+  const days: GhDay[] = [];
+  const now = new Date();
+  for (let i = 364; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86_400_000);
+    const iso = d.toISOString().slice(0, 10);
+    const n = (i * 7 + d.getDate()) % 11;
+    const count = n > 6 ? (n - 6) * 2 : 0;
+    const level = count === 0 ? 0 : count <= 2 ? 1 : count <= 4 ? 2 : count <= 6 ? 3 : 4;
+    days.push({ date: iso, count, level });
+  }
+  return {
+    username: clean,
+    profile_url: `https://github.com/${clean}`,
+    days,
+    repos: [
+      { name: 'peggy', full_name: `${clean}/peggy`, url: `https://github.com/${clean}/peggy`, language: 'TypeScript', pushed_at: new Date(Date.now() - 3_600_000).toISOString(), stars: 12 },
+      { name: 'gravi-dock', full_name: `${clean}/gravi-dock`, url: `https://github.com/${clean}/gravi-dock`, language: 'Rust', pushed_at: new Date(Date.now() - 86_400_000).toISOString(), stars: 5 },
+      { name: 'notes-cli', full_name: `${clean}/notes-cli`, url: `https://github.com/${clean}/notes-cli`, language: 'Go', pushed_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), stars: 3 },
+    ],
+    commits: [
+      { sha: 'faacf81', message: 'style(icons): refine gear SVG icon path', repo: 'peggy', url: `https://github.com/${clean}/peggy`, date: new Date(Date.now() - 3_600_000).toISOString() },
+      { sha: 'e2bfdfb', message: 'feat(settings): add full quit action in settings panel', repo: 'peggy', url: `https://github.com/${clean}/peggy`, date: new Date(Date.now() - 7_200_000).toISOString() },
+      { sha: '6959e53', message: 'style(ui): add danger button variant', repo: 'peggy', url: `https://github.com/${clean}/peggy`, date: new Date(Date.now() - 10_800_000).toISOString() },
+    ],
+  };
+}
