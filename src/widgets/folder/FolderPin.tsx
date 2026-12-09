@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WidgetInst } from '../../store/schema';
 import { useWData } from '../../store/wdata';
 import { pickPath } from '../../lib/files';
@@ -67,6 +67,25 @@ export function FolderPin({ inst }: { inst: WidgetInst }) {
   const [pickingStyle, setPickingStyle] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [pop, setPop] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pickingStyle) return;
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setPickingStyle(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPickingStyle(false);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pickingStyle]);
 
   const style: FolderStyle = data.style ?? 'manila';
 
@@ -109,8 +128,8 @@ export function FolderPin({ inst }: { inst: WidgetInst }) {
 
   return (
     <div
+      ref={rootRef}
       className={`fpin ${pop ? 'pop' : ''} ${pickingStyle ? 'menu-open' : ''}`}
-      onMouseLeave={() => setPickingStyle(false)}
     >
       <div className="fp-tools" onPointerDown={(e) => e.stopPropagation()}>
         <button
