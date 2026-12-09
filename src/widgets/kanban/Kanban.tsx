@@ -52,7 +52,6 @@ export function Kanban({ inst }: { inst: WidgetInst }) {
     if (!t) return;
     set((d) => ({ cards: [...d.cards, { id: nid('k'), text: t.slice(0, 60), col: 0 }] }));
     setDraft('');
-    // lompat ke halaman terakhir kolom 0 agar kartu baru langsung terlihat
     const nextCount = data.cards.filter((c) => c.col === 0).length + 1;
     setPages((p) => [Math.max(0, Math.ceil(nextCount / PER_PAGE) - 1), p[1], p[2]]);
     sfx('paper-stick');

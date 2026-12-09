@@ -168,7 +168,6 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   const previewOpenRef = useRef(false);
   previewOpenRef.current = Boolean(preview);
 
-  // Satu sumber kebenaran untuk status expanded dock -> hilangkan race condition klik kanan & tombol X preview!
   const anyPopupOpen = Boolean(preview || ctx || flyout);
   useEffect(() => {
     if (!standalone) return;
@@ -178,7 +177,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
     }
   }, [anyPopupOpen, standalone]);
 
-  // Dengarkan notifikasi sistem untuk Pusat Notifikasi Pegboard (klik jam)
+  // Notifikasi
   useEffect(() => {
     const un = onEvent<SysNotification>('sys:notify', (n) => {
       setNotifs((cur) => [n, ...cur].slice(0, 20));

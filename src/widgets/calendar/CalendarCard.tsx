@@ -21,7 +21,6 @@ export function CalendarCard() {
   const [sel, setSel] = useState<Date>(() => startOfDay(now));
   const [busy, setBusy] = useState(false);
 
-  // Form tambah / edit acara & tugas langsung di kartu kalender
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [title, setTitle] = useState('');

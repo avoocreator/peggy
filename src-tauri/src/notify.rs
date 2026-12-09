@@ -1,5 +1,4 @@
-//! Pembaca riwayat notifikasi Windows (read-only dari wpndatabase.db & WAL) untuk Pusat Notifikasi di tombol jam Peg-Dock.
-//! Tidak menyembunyikan atau mengubah notifikasi bawaan Windows.
+//! Notifikasi
 use serde::Serialize;
 use tauri::AppHandle;
 

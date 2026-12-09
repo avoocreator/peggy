@@ -302,8 +302,6 @@ mod imp {
             let mut pid = 0u32;
             GetWindowThreadProcessId(fg, Some(&mut pid));
             if pid == std::process::id() {
-                // If user clicked the dock bar itself, preserve LAST_FG_HWND so click-to-minimize knows what was focused right before.
-                // If user clicked the Peg-Dock desktop board ("Peg-Dock"), clear LAST_FG_HWND because focus moved away from app windows.
                 let mut tbuf = [0u16; 64];
                 let n = GetWindowTextW(fg, &mut tbuf) as usize;
                 let title = String::from_utf16_lossy(&tbuf[..n]);

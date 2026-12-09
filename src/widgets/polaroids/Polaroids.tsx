@@ -34,7 +34,6 @@ const Placeholder = () => (
 );
 
 export function Polaroids({ inst }: { inst: WidgetInst }) {
-  // Preserve legacy first polaroid photo if an existing board already had one
   const legacyFirst = useData((d) => d.polaroids?.[0]);
   const [photo, setPhoto] = useWData<SinglePhotoState>(inst.id, {
     file: legacyFirst?.file ?? null,

@@ -33,20 +33,16 @@ function FolderGraphic({ style, bound }: { style: FolderStyle; bound: boolean })
   return (
     <div className={`fp-ico st-${style} ${bound ? 'bound' : 'empty'}`} aria-hidden="true">
       <svg viewBox="0 0 110 86" className="fp-svg">
-        {/* Back plate & tab */}
         <path
           className="fp-back"
           d="M10 18 C10 12 14 9 20 9 L42 9 C46 9 48 11 51 15 L55 20 L92 20 C98 20 101 24 101 29 L101 72 C101 77 97 80 92 80 L18 80 C13 80 10 77 10 72 Z"
         />
-        {/* Paper sheets peeking out inside */}
         <rect className="fp-sheet s2" x="20" y="19" width="70" height="24" rx="4" />
         <rect className="fp-sheet s1" x="16" y="24" width="78" height="26" rx="4" />
-        {/* Front flap */}
         <path
           className="fp-front"
           d="M8 32 C8 28 11 25 16 25 L94 25 C99 25 102 28 102 32 L98 73 C97.5 77.5 94.5 80 90 80 L20 80 C15.5 80 12.5 77.5 12 73 Z"
         />
-        {/* Decorative detail per style */}
         {style === 'cobalt' && <rect className="fp-label-strip" x="26" y="45" width="58" height="14" rx="4" />}
         {style === 'coral' && <circle className="fp-dot-accent" cx="84" cy="40" r="5" />}
         {style === 'mint' && <rect className="fp-tab-mark" x="72" y="25" width="16" height="10" rx="2" />}

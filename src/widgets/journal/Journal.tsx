@@ -74,7 +74,7 @@ export function JournalModal() {
       <div className={`open-book jrn-v2 ${flip ? `turning-${flip}` : ''}`} role="dialog" aria-label="jurnal harian">
         <button className="iconbtn xclose" onClick={close} aria-label="tutup jurnal"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
 
-        {/* HALAMAN KIRI: Tanggal + Kalender Arsip + Mood + Ekspor */}
+        {/* Halaman kiri */}
         <section className="page l jrn-left">
           <div className="jrn-top">
             <div>
@@ -137,7 +137,7 @@ export function JournalModal() {
           )}
         </section>
 
-        {/* HALAMAN KANAN: Tiga Rasa Syukur + Catatan Bebas luas dengan custom scrollbar */}
+        {/* Halaman kanan */}
         <section className="page r jrn-right">
           <h3 style={{ marginTop: 0 }}>tiga rasa syukur</h3>
           <div className="jrn-grat">
@@ -171,7 +171,6 @@ export function JournalModal() {
           />
         </section>
 
-        {/* Lembar balik halaman 3D nyata */}
         {flip && <div className={`book-leaf ${flip === 'f' ? 'leaf-fwd' : 'leaf-back'}`} aria-hidden="true" />}
       </div>
     </div>

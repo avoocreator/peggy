@@ -177,7 +177,6 @@ fn rotate_backups(dir: &Path) {
             let _ = fs::rename(&from, b.join(format!("state-{}.json", i + 1)));
         }
     }
-    // Tulis ulang konten agar mtime backup memakai waktu sekarang, bukan mtime file sumber
     if let Ok(bytes) = fs::read(dir.join("state.json")) {
         let _ = fs::write(&newest, bytes);
     }
