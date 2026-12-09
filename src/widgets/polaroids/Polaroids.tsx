@@ -47,6 +47,25 @@ export function Polaroids({ inst }: { inst: WidgetInst }) {
   const [editCap, setEditCap] = useState(false);
   const [pickingFrame, setPickingFrame] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pickingFrame) return;
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setPickingFrame(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPickingFrame(false);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [pickingFrame]);
 
   const frame: PhotoFrameStyle = photo.frame ?? 'polaroid';
   const curStyle = FRAME_STYLES.find((f) => f.id === frame) ?? FRAME_STYLES[0];
@@ -88,9 +107,9 @@ export function Polaroids({ inst }: { inst: WidgetInst }) {
 
   return (
     <div
+      ref={rootRef}
       className={`pframe f-${frame} ${shot ? 'shot' : ''} ${pickingFrame ? 'menu-open' : ''}`}
       data-photo-widget={inst.id}
-      onMouseLeave={() => setPickingFrame(false)}
     >
       {frame === 'washi' && (
         <>
