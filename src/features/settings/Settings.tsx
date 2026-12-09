@@ -7,7 +7,7 @@ import { setFocusSettings } from '../../widgets/focusfm/focus';
 import { registerShortcuts, comboFromEvent } from '../../lib/shortcuts';
 import { syncCalendar, disconnectCalendar, maskUrl, normalizeUrl } from '../../widgets/calendar/calendar';
 import { geocode, refreshWeather } from '../../widgets/window-room/weather';
-import { setTaskbarHidden, listMonitors, moveToMonitor, setAutostart, openDataDir, exportZip, importZip, importAudioFile, relaunchApp, MonitorInfo } from '../../lib/system';
+import { setTaskbarHidden, listMonitors, moveToMonitor, setAutostart, openDataDir, exportZip, importZip, importAudioFile, relaunchApp, exitApp, MonitorInfo } from '../../lib/system';
 import { importPhoto, photoUrl, pickPath } from '../../lib/files';
 import { localObjectUrls, sfx } from '../../audio/engine';
 import { isTauri } from '../../lib/tauri';
@@ -232,6 +232,22 @@ export function Settings() {
         <div className="row"><label>Ekspor semua data (zip)</label><button className="btn sm" onClick={async () => { try { const p = await exportZip(); if (p) toast(`Diekspor ke ${p}`); else if (!isTauri) toast('Ekspor hanya tersedia di aplikasi desktop.'); } catch { toast('Ekspor gagal.'); } }}>ekspor</button></div>
         <div className="row"><label>Impor dari zip / json<small>mengganti data sekarang, aplikasi dimulai ulang</small></label><button className="btn sm" onClick={async () => { try { await flushSave(); if (await importZip()) await relaunchApp(); } catch { toast('Impor gagal. File tidak valid?'); } }}>impor</button></div>
         <div className="row"><label>Tampilkan panduan awal lagi</label><button className="btn sm" onClick={() => { updateSettings({ onboarded: false }); setUi({ panel: null }); }}>tampilkan</button></div>
+      </section>
+
+      <section><h3>aplikasi</h3>
+        <div className="row">
+          <label>Tutup Peg-Dock sepenuhnya<small>mengakhiri proses aplikasi &amp; mengembalikan taskbar Windows asli</small></label>
+          <button
+            className="btn sm danger"
+            onClick={async () => {
+              sfx('whoosh-close');
+              await flushSave();
+              await exitApp();
+            }}
+          >
+            keluar
+          </button>
+        </div>
       </section>
     </aside>
   );
