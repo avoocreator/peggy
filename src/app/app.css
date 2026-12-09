@@ -1223,3 +1223,103 @@ button.md-stat:hover { transform: translateY(-2px); background: var(--paper); }
   font-size: 15px;
   margin-bottom: 6px;
 }
+
+/* Wi-Fi Flyout clean non-squished rows + Pegboard scrollbar */
+.md-wifi-flyout {
+  width: 304px;
+  padding: 12px 13px 11px;
+  gap: 10px;
+}
+.md-wifi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 214px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 4px 2px 0;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--line) 45%, transparent) transparent;
+}
+.md-wifi-list::-webkit-scrollbar { width: 6px; }
+.md-wifi-list::-webkit-scrollbar-track { background: transparent; }
+.md-wifi-list::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--line) 35%, transparent);
+  border-radius: 99px;
+}
+.md-wifi-list::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+.md-wifi-item {
+  flex: 0 0 auto;
+  border: 1.8px solid color-mix(in srgb, var(--line) 30%, transparent);
+  border-radius: 12px;
+  background: var(--paper-2);
+  overflow: visible;
+  transition: border-color .14s ease, background .14s ease, box-shadow .14s ease;
+}
+.md-wifi-item:hover {
+  border-color: color-mix(in srgb, var(--line) 65%, transparent);
+  background: var(--paper);
+}
+.md-wifi-item.on {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--accent) 18%, var(--paper));
+  box-shadow: 2px 2.5px 0 var(--shadow);
+}
+.md-wifi-row {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.md-wifi-row svg {
+  flex: none;
+}
+.md-wifi-ssid {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-wifi-sig {
+  font-size: 11px;
+  color: var(--text-soft);
+  min-width: 30px;
+  text-align: right;
+  flex: none;
+}
+.md-wifi-pill {
+  flex: none;
+  min-width: 56px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1.6px solid var(--line);
+  background: var(--paper);
+  color: var(--text);
+  line-height: 1.15;
+}
+.md-wifi-pill.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.md-wifi-pw {
+  display: flex;
+  gap: 6px;
+  padding: 2px 9px 9px;
+}
