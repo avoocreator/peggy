@@ -456,10 +456,22 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
   };
 
   const onMove = (e: React.PointerEvent) => {
+    if (flyout || ctx) {
+      cancelAnimationFrame(rafRef.current);
+      applyMagnify(null);
+      return;
+    }
     const x = e.clientX;
     cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(() => applyMagnify(x));
   };
+
+  useEffect(() => {
+    if (flyout || ctx) {
+      cancelAnimationFrame(rafRef.current);
+      applyMagnify(null);
+    }
+  }, [flyout, ctx]);
 
   const onLeave = () => {
     cancelAnimationFrame(rafRef.current);
@@ -552,8 +564,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
       style={{ ['--dock-scale' as string]: dockScale }}
       role="toolbar"
       aria-label="dock aplikasi"
-      onPointerMove={onMove}
-      onPointerLeave={onLeave}
+      onPointerLeave={() => { if (!ctx && !flyout) closePreviewSoon(); }}
     >
       <div ref={trayRef} className="md-tray">
         {/* Pratinjau */}
@@ -758,7 +769,7 @@ export function AppDock({ standalone = false }: { standalone?: boolean }) {
 
         <i className="md-sep" aria-hidden="true" />
 
-        <div className="md-row">
+        <div className="md-row" onPointerMove={onMove} onPointerLeave={onLeave}>
           {pinned.map((it) => (
             <DockTile key={it.key} it={it} setRef={bindRef(it.key)} onEnter={openPreview} onLeave={closePreviewSoon} onClickTile={handleTileClick} onContext={handleContext} />
           ))}
