@@ -1376,3 +1376,6 @@ button.md-stat:active {
   gap: 6px;
   padding: 2px 9px 9px;
 }
+
+.btn.danger { background: #e85656; color: #fff; border-color: var(--line); }
+.btn.danger:hover { background: #d63f3f; }
