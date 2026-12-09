@@ -71,6 +71,7 @@ pub fn open_windows_settings(uri: String) { imp::open_windows_settings(&uri) }
 #[tauri::command]
 pub fn set_taskbar_hidden(hidden: bool) { imp::taskbar_hidden(hidden) }
 pub fn restore_taskbar() { imp::restore_taskbar() }
+pub fn run_taskbar_watchdog(pid: u32, orig_state: u32) { imp::run_taskbar_watchdog(pid, orig_state) }
 pub fn enforce_taskbar_hidden() { imp::enforce_taskbar_hidden() }
 
 #[tauri::command]
@@ -779,6 +780,49 @@ mod imp {
         }
     }
 
+    static WATCHDOG_SPAWNED: AtomicBool = AtomicBool::new(false);
+
+    fn spawn_taskbar_watchdog(orig_state: u32) {
+        if WATCHDOG_SPAWNED.swap(true, Ordering::SeqCst) { return; }
+        let Ok(exe) = std::env::current_exe() else { return };
+        let pid = std::process::id().to_string();
+        let state_str = orig_state.to_string();
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+        let spawned = std::process::Command::new(&exe)
+            .args(["--taskbar-watchdog", &pid, &state_str])
+            .creation_flags(DETACHED_PROCESS | CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB)
+            .spawn()
+            .or_else(|_| {
+                std::process::Command::new(&exe)
+                    .args(["--taskbar-watchdog", &pid, &state_str])
+                    .creation_flags(DETACHED_PROCESS | CREATE_NO_WINDOW)
+                    .spawn()
+            });
+        if spawned.is_err() {
+            WATCHDOG_SPAWNED.store(false, Ordering::SeqCst);
+        }
+    }
+
+    pub fn run_taskbar_watchdog(pid: u32, orig_state: u32) {
+        unsafe {
+            if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+                let _ = WaitForSingleObject(h, INFINITE);
+                let _ = CloseHandle(h);
+            }
+            if let Ok(tb) = FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) {
+                let mut abd = APPBARDATA {
+                    cbSize: std::mem::size_of::<APPBARDATA>() as u32,
+                    hWnd: tb,
+                    lParam: LPARAM(orig_state as isize),
+                    ..Default::default()
+                };
+                SHAppBarMessage(ABM_SETSTATE, &mut abd);
+            }
+            set_tray_windows_visible(true);
+        }
+    }
+
     pub fn taskbar_hidden(hidden: bool) {
         WANT_HIDDEN.store(hidden, Ordering::SeqCst);
         unsafe {
@@ -787,6 +831,9 @@ mod imp {
             let cur = SHAppBarMessage(ABM_GETSTATE, &mut abd) as u32;
             if ORIG_TASKBAR.load(Ordering::SeqCst) == u32::MAX { ORIG_TASKBAR.store(cur, Ordering::SeqCst); }
             let orig = ORIG_TASKBAR.load(Ordering::SeqCst);
+            if hidden {
+                spawn_taskbar_watchdog(orig);
+            }
             let want = if hidden { orig | ABS_AUTOHIDE } else { orig };
             abd.lParam = LPARAM(want as isize);
             SHAppBarMessage(ABM_SETSTATE, &mut abd);
@@ -838,4 +885,5 @@ mod imp {
     pub fn taskbar_hidden(_: bool) {}
     pub fn enforce_taskbar_hidden() {}
     pub fn restore_taskbar() {}
+    pub fn run_taskbar_watchdog(_: u32, _: u32) {}
 }
