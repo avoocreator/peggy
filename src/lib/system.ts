@@ -144,3 +144,59 @@ export async function fetchGitHub(username: string, token?: string): Promise<Git
     ],
   };
 }
+
+// Spotify
+export interface SpotifyTrack {
+  id: string;
+  title: string;
+  artist: string;
+  duration_ms: number;
+  uri: string;
+  web_url: string;
+  explicit: boolean;
+}
+export interface SpotifyPlaylist {
+  id: string;
+  kind: string;
+  title: string;
+  subtitle: string;
+  cover: string;
+  uri: string;
+  web_url: string;
+  tracks: SpotifyTrack[];
+}
+
+export async function fetchSpotifyPlaylist(url: string): Promise<SpotifyPlaylist> {
+  if (isTauri) {
+    return invoke<SpotifyPlaylist>('fetch_spotify_playlist', { url });
+  }
+  return {
+    id: 'mock',
+    kind: 'playlist',
+    title: 'Ngoding Santai Malam',
+    subtitle: 'Spotify Mock',
+    cover: '',
+    uri: 'spotify:playlist:mock',
+    web_url: url.startsWith('http') ? url : 'https://open.spotify.com',
+    tracks: [
+      { id: 't1', title: 'Midnight City', artist: 'M83', duration_ms: 243000, uri: 'spotify:track:t1', web_url: 'https://open.spotify.com', explicit: false },
+      { id: 't2', title: 'Resonance', artist: 'HOME', duration_ms: 212000, uri: 'spotify:track:t2', web_url: 'https://open.spotify.com', explicit: false },
+      { id: 't3', title: 'Nightcall', artist: 'Kavinsky', duration_ms: 258000, uri: 'spotify:track:t3', web_url: 'https://open.spotify.com', explicit: false },
+    ],
+  };
+}
+
+export async function openSpotifyUri(uri: string, fallbackWebUrl?: string): Promise<void> {
+  if (!isTauri) {
+    if (fallbackWebUrl) window.open(fallbackWebUrl, '_blank', 'noopener');
+    return;
+  }
+  try {
+    await invoke('open_spotify_uri', { uri });
+  } catch {
+    if (fallbackWebUrl) {
+      const { openUrl } = await import('@tauri-apps/plugin-opener');
+      await openUrl(fallbackWebUrl);
+    }
+  }
+}
