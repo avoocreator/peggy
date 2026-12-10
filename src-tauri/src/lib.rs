@@ -5,6 +5,7 @@ mod export;
 mod extra;
 mod files;
 mod github;
+mod spotify;
 mod photos;
 mod storage;
 mod tray;
@@ -67,6 +68,8 @@ pub fn run() {
             photos::import_photo,
             calendar::fetch_ical,
             github::fetch_github,
+            spotify::fetch_spotify_playlist,
+            spotify::open_spotify_uri,
             export::export_zip,
             export::import_zip,
             window::toggle_board,
