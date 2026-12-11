@@ -10,6 +10,7 @@ import { WindowRoom } from './window-room/WindowRoom';
 import { WeatherCard } from './weather/WeatherCard';
 import { FolderPin } from './folder/FolderPin';
 import { GitHubCard } from './github/GitHubCard';
+import { SpotifyPlaylistCard } from './spotify/SpotifyPlaylistCard';
 import { Brand } from './brand/Brand';
 import { Progress } from './progress/Progress';
 import { JournalBook } from './journal/Journal';
@@ -51,6 +52,7 @@ export const CATALOG: Record<WidgetType, CatalogItem> = {
   quicktoggles: { title: 'Tombol cepat', desc: 'Mode gelap, senyap, tangkap layar, kunci.', cat: 'sistem', node: (i) => <QuickToggles inst={i} /> },
   clipboard: { title: 'Riwayat clipboard', desc: 'Salinan terakhir, klik untuk salin lagi.', cat: 'sistem', titled: true, node: (i) => <ClipboardHistory inst={i} /> },
   nowplaying: { title: 'Sedang diputar', desc: 'Kaset dengan kontrol media (Spotify, browser, dll.).', cat: 'fun', node: (i) => <NowPlaying inst={i} /> },
+  spotify: { title: 'Playlist Spotify', desc: 'Pin playlist Spotify publik lengkap dengan cover, daftar lagu, dan gelombang stereo.', cat: 'fun', node: (i) => <SpotifyPlaylistCard inst={i} /> },
   doodle: { title: 'Papan coret', desc: 'Kertas untuk menggambar, tersimpan.', cat: 'fun', titled: true, node: (i) => <Doodle inst={i} /> },
   calculator: { title: 'Kalkulator', desc: 'Hitung cepat.', cat: 'fun', node: (i) => <Calculator inst={i} /> },
   progress: { title: 'Progres', desc: 'Sesi fokus, menit, tugas selesai.', cat: 'kerja', node: () => <Progress /> },
