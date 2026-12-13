@@ -142,7 +142,8 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
 
   useEffect(() => {
     if (preview || !state.url) return;
-    const stale = !state.cache || Date.now() - (state.fetchedAt || 0) > 30 * 60_000;
+    const oldCover = !!state.cache?.cover && !state.cache.cover.startsWith('data:');
+    const stale = !state.cache || oldCover || Date.now() - (state.fetchedAt || 0) > 30 * 60_000;
     if (stale) void load(state.url);
   }, [preview, state.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -189,11 +190,11 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
     sfx('pop');
     setPickedId(tr.id);
     if (pickedTimerRef.current) window.clearTimeout(pickedTimerRef.current);
-    pickedTimerRef.current = window.setTimeout(() => setPickedId(null), 9000);
-    openSpotifyUri(tr.uri, tr.web_url).catch(() =>
+    pickedTimerRef.current = window.setTimeout(() => setPickedId(null), 12000);
+    openSpotifyUri(`${tr.uri}:play`, tr.web_url).catch(() =>
       toast('Tidak bisa membuka Spotify Desktop.'),
     );
-    window.setTimeout(() => getMedia().then(setMedia), 1200);
+    window.setTimeout(() => getMedia().then(setMedia), 1500);
   };
 
   const handlePlayPlaylist = () => {
@@ -209,12 +210,12 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
     if (playlist.tracks[0]) {
       setPickedId(playlist.tracks[0].id);
       if (pickedTimerRef.current) window.clearTimeout(pickedTimerRef.current);
-      pickedTimerRef.current = window.setTimeout(() => setPickedId(null), 9000);
+      pickedTimerRef.current = window.setTimeout(() => setPickedId(null), 12000);
     }
-    openSpotifyUri(playlist.uri, playlist.web_url).catch(() =>
+    openSpotifyUri(`${playlist.uri}:play`, playlist.web_url).catch(() =>
       toast('Tidak bisa membuka Spotify Desktop.'),
     );
-    window.setTimeout(() => getMedia().then(setMedia), 1200);
+    window.setTimeout(() => getMedia().then(setMedia), 1500);
   };
 
   const actTransport = (cmd: 'prev' | 'play_pause' | 'next') => {
@@ -248,18 +249,15 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
                 setEditing(false);
               }}
             >
-              batal
+              Batal
             </button>
           )}
         </div>
-        <p className="sp-setup-desc">
-          Tempel tautan playlist atau album Spotify publik untuk dipin ke papan. Klik lagu untuk langsung memutar di Spotify Desktop.
-        </p>
         <div className="sp-setup-row">
           <input
             autoFocus
             type="text"
-            placeholder="https://open.spotify.com/playlist/..."
+            placeholder="Tempel tautan playlist Spotify publik…"
             value={urlInput}
             onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => setUrlInput(e.target.value)}
@@ -279,6 +277,7 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
   }
 
   const tracks = playlist?.tracks ?? [];
+  const subParts = [playlist?.subtitle, tracks.length > 0 ? `${tracks.length} lagu` : ''].filter(Boolean);
 
   return (
     <div className={`sp-card ${isPlaying ? 'playing' : ''}`}>
@@ -301,27 +300,19 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
         </button>
 
         <div className="sp-meta">
-          <div className="sp-kicker-row">
-            <span className="sp-kicker">
-              {playlist?.kind === 'album' ? 'ALBUM' : 'PLAYLIST'}
-            </span>
-            {tracks.length > 0 && (
-              <span className="sp-count-pill">{tracks.length} lagu</span>
-            )}
-          </div>
           <h3 className="sp-title" title={playlist?.title}>
-            {playlist?.title || (loading ? 'Memuat playlist…' : 'Playlist Spotify')}
+            {playlist?.title || (loading ? 'Memuat…' : 'Playlist')}
           </h3>
-          {playlist?.subtitle && (
-            <div className="sp-sub" title={playlist.subtitle}>
-              {playlist.subtitle}
+          {subParts.length > 0 && (
+            <div className="sp-sub" title={subParts.join(' · ')}>
+              {subParts.join(' · ')}
             </div>
           )}
 
           <div className="sp-hero-actions">
             <button
               className="sp-play-btn"
-              title={isPlaying ? 'Jeda di Spotify' : 'Putar playlist di Spotify'}
+              title={isPlaying ? 'Jeda' : 'Putar playlist'}
               onClick={handlePlayPlaylist}
             >
               <span>{isPlaying ? '⏸' : '▶'}</span>
@@ -330,7 +321,7 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
 
             <button
               className={`sp-ico-btn ${loading ? 'spin' : ''}`}
-              title="Muat ulang daftar lagu"
+              title="Muat ulang"
               aria-label="muat ulang"
               disabled={loading}
               onClick={() => {
@@ -338,7 +329,7 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
                 void load(state.url);
               }}
             >
-              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M13.5 8a5.5 5.5 0 1 1-1.35-3.6" />
                 <path d="M13.5 2.5v2.7h-2.7" />
               </svg>
@@ -346,7 +337,7 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
 
             <button
               className="sp-ico-btn"
-              title="Ganti tautan playlist"
+              title="Ganti playlist"
               aria-label="ganti playlist"
               onClick={() => {
                 sfx('click');
@@ -354,7 +345,7 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
                 setEditing(true);
               }}
             >
-              <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M11.5 2.5l2 2-7.5 7.5-2.8.8.8-2.8 7.5-7.5z" />
               </svg>
             </button>
@@ -370,7 +361,7 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
                 }
               }}
             >
-              <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M5.5 3h7.5v7.5M13 3L4.5 11.5" />
               </svg>
             </button>
@@ -423,29 +414,31 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
           })
         ) : (
           <div className="sp-empty">
-            {loading
-              ? 'Mengambil daftar lagu dari Spotify…'
-              : 'Daftar lagu tidak tersedia. Pastikan playlist publik lalu muat ulang.'}
+            {loading ? 'Memuat daftar lagu…' : 'Belum ada daftar lagu.'}
           </div>
         )}
       </div>
 
-      <div className="sp-foot">
-        <div className="sp-now">
-          <StereoWave active={isAnyPlaying} />
-          <span className="sp-now-txt" title={media ? `${media.title} — ${media.artist}` : ''}>
-            {media?.title ? `${media.title}${media.artist ? ` · ${media.artist}` : ''}` : 'Siap diputar di Spotify'}
-          </span>
-        </div>
+      <div className={`sp-foot ${media?.title ? '' : 'compact'}`}>
+        {media?.title && (
+          <div className="sp-now">
+            <StereoWave active={isAnyPlaying} />
+            <span className="sp-now-txt" title={`${media.title}${media.artist ? ` — ${media.artist}` : ''}`}>
+              {media.title}
+            </span>
+          </div>
+        )}
         <div className="sp-trans">
           <button
             type="button"
             className="sp-tbtn"
-            title="Lagu sebelumnya"
+            title="Sebelumnya"
             aria-label="sebelumnya"
             onClick={() => actTransport('prev')}
           >
-            ⏮
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+              <path d="M3.5 3.5h1.8v9H3.5v-9zm9 0L6.2 8l6.3 4.5v-9z" />
+            </svg>
           </button>
           <button
             type="button"
@@ -454,16 +447,27 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
             aria-label={isAnyPlaying ? 'jeda' : 'putar'}
             onClick={() => actTransport('play_pause')}
           >
-            {isAnyPlaying ? '⏸' : '▶'}
+            {isAnyPlaying ? (
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+                <rect x="3.5" y="3" width="3.2" height="10" rx="1" />
+                <rect x="9.3" y="3" width="3.2" height="10" rx="1" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+                <path d="M4.5 3.2l8.5 4.8-8.5 4.8V3.2z" />
+              </svg>
+            )}
           </button>
           <button
             type="button"
             className="sp-tbtn"
-            title="Lagu berikutnya"
+            title="Berikutnya"
             aria-label="berikutnya"
             onClick={() => actTransport('next')}
           >
-            ⏭
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+              <path d="M10.7 3.5h1.8v9h-1.8v-9zm-7.2 0L9.8 8l-6.3 4.5v-9z" />
+            </svg>
           </button>
         </div>
       </div>
