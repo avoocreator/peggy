@@ -1,7 +1,6 @@
 use base64::Engine;
 use serde::Serialize;
 use serde_json::Value;
-use std::process::Command;
 use std::time::Duration;
 
 #[derive(Serialize, Clone)]
@@ -300,18 +299,42 @@ fn valid_spotify_uri(uri: &str) -> bool {
 }
 
 #[cfg(windows)]
+#[derive(Clone, Default)]
+struct SmtcSnap {
+    title: String,
+    artist: String,
+    playing: bool,
+}
+
+#[cfg(windows)]
+fn normalize_play_uri(uri: &str) -> String {
+    if uri.ends_with(":play") {
+        uri.to_string()
+    } else {
+        format!("{}:play", uri)
+    }
+}
+
+#[cfg(windows)]
 fn launch_uri_windows(uri: &str) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    Command::new("cmd")
-        .args(["/C", "start", "", uri])
-        .creation_flags(0x0800_0000)
-        .spawn()
-        .map_err(|_| "Gagal membuka aplikasi Spotify Desktop.".to_string())?;
+    use windows::core::{w, HSTRING};
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWMINNOACTIVE;
+
+    let target = HSTRING::from(uri);
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let res = ShellExecuteW(None, w!("open"), &target, None, None, SW_SHOWMINNOACTIVE);
+        if (res.0 as isize) <= 32 {
+            return Err("Gagal membuka aplikasi Spotify Desktop.".to_string());
+        }
+    }
     Ok(())
 }
 
 #[cfg(windows)]
-fn smtc_spotify(play_if_paused: bool) -> Option<bool> {
+fn smtc_spotify(play_if_paused: bool) -> Option<SmtcSnap> {
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSessionManager as Mgr,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Ps,
@@ -338,7 +361,22 @@ fn smtc_spotify(play_if_paused: bool) -> Option<bool> {
                 if play_if_paused && !playing {
                     let _ = s.TryPlayAsync().ok().and_then(|o| o.get().ok());
                 }
-                return Some(playing);
+                let (title, artist) = s
+                    .TryGetMediaPropertiesAsync()
+                    .ok()
+                    .and_then(|o| o.get().ok())
+                    .map(|p| {
+                        (
+                            p.Title().map(|h| h.to_string()).unwrap_or_default(),
+                            p.Artist().map(|h| h.to_string()).unwrap_or_default(),
+                        )
+                    })
+                    .unwrap_or_default();
+                return Some(SmtcSnap {
+                    title,
+                    artist,
+                    playing,
+                });
             }
         }
     }
@@ -346,7 +384,18 @@ fn smtc_spotify(play_if_paused: bool) -> Option<bool> {
 }
 
 #[cfg(windows)]
-fn minimize_spotify_windows() {
+fn track_switched(before: Option<&SmtcSnap>, now: &SmtcSnap) -> bool {
+    let Some(b) = before else {
+        return now.playing || !now.title.is_empty();
+    };
+    if b.title.is_empty() {
+        return now.playing || !now.title.is_empty();
+    }
+    !now.title.is_empty() && (now.title != b.title || now.artist != b.artist)
+}
+
+#[cfg(windows)]
+fn minimize_spotify_windows() -> bool {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, TRUE};
     use windows::Win32::System::Threading::{
@@ -391,50 +440,81 @@ fn minimize_spotify_windows() {
     let mut targets: Vec<HWND> = Vec::new();
     unsafe {
         let _ = EnumWindows(Some(enum_spotify), LPARAM(&mut targets as *mut _ as isize));
+        let any = !targets.is_empty();
         for hwnd in targets {
             let _ = ShowWindow(hwnd, SW_MINIMIZE);
         }
+        any
     }
 }
 
 #[tauri::command]
-pub async fn open_spotify_uri(uri: String) -> Result<(), String> {
+pub async fn open_spotify_uri(uri: String, fallback_uri: Option<String>) -> Result<(), String> {
     let trimmed = uri.trim().to_string();
     if !valid_spotify_uri(&trimmed) {
         return Err("URI Spotify tidak valid.".into());
     }
 
-    let play_uri = if trimmed.ends_with(":play") {
-        trimmed.clone()
-    } else {
-        format!("{}:play", trimmed)
-    };
-
     #[cfg(windows)]
     {
-        let was_running = smtc_spotify(false).is_some();
+        let play_uri = normalize_play_uri(&trimmed);
+        let fallback_play = fallback_uri
+            .map(|f| f.trim().to_string())
+            .filter(|f| valid_spotify_uri(f))
+            .map(|f| normalize_play_uri(&f))
+            .filter(|f| f != &play_uri);
+
+        let before = smtc_spotify(false);
         launch_uri_windows(&play_uri)?;
 
-        let retry_uri = play_uri.clone();
         std::thread::spawn(move || {
-            if was_running {
-                std::thread::sleep(Duration::from_millis(650));
-                if smtc_spotify(true) == Some(false) {
-                    std::thread::sleep(Duration::from_millis(300));
+            if let Some(prev) = before {
+                let mut fallback_sent = false;
+                let mut extra_ticks = 0u8;
+                let mut max_ticks = 18u8;
+                for tick in 0..max_ticks {
+                    std::thread::sleep(Duration::from_millis(250));
+                    if minimize_spotify_windows() && tick + 6 > max_ticks {
+                        max_ticks = (tick + 6).min(28);
+                    }
+                    if let Some(now) = smtc_spotify(false) {
+                        if track_switched(Some(&prev), &now) {
+                            if !now.playing {
+                                let _ = smtc_spotify(true);
+                            }
+                            extra_ticks += 1;
+                            if extra_ticks >= 4 {
+                                break;
+                            }
+                            continue;
+                        }
+                        if !fallback_sent && tick >= 5 {
+                            fallback_sent = true;
+                            if let Some(ref fb) = fallback_play {
+                                let _ = launch_uri_windows(fb);
+                                max_ticks = (tick + 12).min(28);
+                            } else if !now.playing && prev.title.is_empty() {
+                                let _ = smtc_spotify(true);
+                            }
+                        }
+                    }
                 }
-                minimize_spotify_windows();
             } else {
                 for _ in 0..28 {
                     std::thread::sleep(Duration::from_millis(500));
-                    if let Some(is_playing) = smtc_spotify(false) {
-                        if !is_playing {
+                    let _ = minimize_spotify_windows();
+                    if let Some(now) = smtc_spotify(false) {
+                        if !now.playing {
                             std::thread::sleep(Duration::from_millis(900));
-                            let _ = launch_uri_windows(&retry_uri);
+                            let target = fallback_play.as_deref().unwrap_or(&play_uri);
+                            let _ = launch_uri_windows(target);
                             std::thread::sleep(Duration::from_millis(1200));
                             let _ = smtc_spotify(true);
                         }
-                        std::thread::sleep(Duration::from_millis(350));
-                        minimize_spotify_windows();
+                        for _ in 0..8 {
+                            std::thread::sleep(Duration::from_millis(250));
+                            let _ = minimize_spotify_windows();
+                        }
                         break;
                     }
                 }
@@ -445,7 +525,7 @@ pub async fn open_spotify_uri(uri: String) -> Result<(), String> {
 
     #[cfg(not(windows))]
     {
-        let _ = play_uri;
+        let _ = (trimmed, fallback_uri);
         Err("Pembukaan URI Spotify hanya didukung di Windows.".into())
     }
 }

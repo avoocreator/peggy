@@ -195,6 +195,7 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
       toast('Tidak bisa membuka Spotify Desktop.'),
     );
     window.setTimeout(() => getMedia().then(setMedia), 1500);
+    window.setTimeout(() => getMedia().then(setMedia), 2800);
   };
 
   const handlePlayPlaylist = () => {
@@ -207,15 +208,17 @@ export function SpotifyPlaylistCard({ inst }: { inst: WidgetInst }) {
       return;
     }
     sfx('unlock');
-    if (playlist.tracks[0]) {
-      setPickedId(playlist.tracks[0].id);
+    const first = playlist.tracks[0];
+    if (first) {
+      setPickedId(first.id);
       if (pickedTimerRef.current) window.clearTimeout(pickedTimerRef.current);
       pickedTimerRef.current = window.setTimeout(() => setPickedId(null), 12000);
     }
-    openSpotifyUri(`${playlist.uri}:play`, playlist.web_url).catch(() =>
+    openSpotifyUri(`${playlist.uri}:play`, playlist.web_url, first ? `${first.uri}:play` : undefined).catch(() =>
       toast('Tidak bisa membuka Spotify Desktop.'),
     );
     window.setTimeout(() => getMedia().then(setMedia), 1500);
+    window.setTimeout(() => getMedia().then(setMedia), 2800);
   };
 
   const actTransport = (cmd: 'prev' | 'play_pause' | 'next') => {

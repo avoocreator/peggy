@@ -186,13 +186,13 @@ export async function fetchSpotifyPlaylist(url: string): Promise<SpotifyPlaylist
   };
 }
 
-export async function openSpotifyUri(uri: string, fallbackWebUrl?: string): Promise<void> {
+export async function openSpotifyUri(uri: string, fallbackWebUrl?: string, fallbackUri?: string): Promise<void> {
   if (!isTauri) {
     if (fallbackWebUrl) window.open(fallbackWebUrl, '_blank', 'noopener');
     return;
   }
   try {
-    await invoke('open_spotify_uri', { uri });
+    await invoke('open_spotify_uri', { uri, fallbackUri });
   } catch {
     if (fallbackWebUrl) {
       const { openUrl } = await import('@tauri-apps/plugin-opener');
