@@ -48,9 +48,9 @@ Peg-Dock terdiri dari tiga permukaan yang berjalan dalam satu aplikasi ringan:
 
 ## Fitur Utama
 
-- **Dock pintar untuk manajemen jendela**: pin/unpin aplikasi lewat klik kanan langsung di ikon bar. Klik ikon saat jendela sedang fokus untuk me-minimize jendela tersebut, atau klik dari jendela lain untuk mengangkatnya ke depan.
+- **Dock pintar untuk manajemen jendela**: pin/unpin aplikasi lewat klik kanan langsung di ikon bar dengan efek pembesaran saat hover. Klik ikon saat jendela sedang fokus untuk me-minimize jendela tersebut, atau klik dari jendela lain untuk mengangkatnya ke depan. Dilengkapi tag status baterai, volume, dan pemilih jaringan Wi-Fi langsung dari bar.
 - **Tata letak bebas & multi-papan**: aktifkan mode atur untuk menggeser widget dengan snap ke grid, ubah ukuran dari sudut kanan bawah, kunci posisi, duplikasi, atau ganti warna dan judul tiap kartu. Papan mendukung undo/redo dan banyak halaman papan.
-- **Ramah screen share & taskbar**: jendela Peg-Dock memakai flag `WS_EX_TOOLWINDOW` agar tidak ikut memenuhi tab *Applications* saat screen share (misalnya di Discord) maupun `Alt+Tab`. Taskbar Windows bisa disembunyikan otomatis selama aplikasi aktif (dan dikembalikan saat keluar).
+- **Ramah screen share & taskbar**: jendela Peg-Dock memakai flag `WS_EX_TOOLWINDOW` agar tidak ikut memenuhi tab *Applications* saat screen share (misalnya di Discord) maupun `Alt+Tab`. Taskbar Windows bisa disembunyikan otomatis selama aplikasi aktif, dijaga oleh proses `--taskbar-watchdog` terpisah serta tombol keluar bersih di Pengaturan agar taskbar kembali normal walau aplikasi berhenti mendadak.
 - **Backup & berbagi papan**: ekspor dan impor seluruh data maupun susunan papan dalam format **ZIP** atau **JSON** lewat Pengaturan.
 
 ---
@@ -142,7 +142,7 @@ Laci widget mendukung pencarian dan dibagi ke 5 kategori (ditambah sticky note &
 | **Kerja** | **To-do** (carry-over otomatis), **Kanban** (3 kolom), **Kebiasaan** (stempel + streak), **Tautan cepat**, **Pin folder** (6 pilihan model folder, klik untuk buka di Explorer), **GitHub** (grafik kontribusi 3B/6B/1T, streak, 3 repo & 3 commit terbaru), **Progres**, **Jurnal** |
 | **Waktu** | **Fokus FM** (Pomodoro + 3 suara ambient & impor audio lokal), **Kalender** (sinkronisasi iCal Google Calendar + agenda lokal), **Hitung mundur**, **Stopwatch**, **Jam dunia**, **Tanggal**, **Jam** |
 | **Sistem** | **Status sistem** (tag baterai, volume, Wi-Fi), **Monitor sistem** (jarum analog CPU & RAM), **Tombol cepat** (mode gelap, senyap notifikasi, tangkap layar, kunci), **Riwayat clipboard** (tersimpan di memori) |
-| **Fun** | **Sedang diputar** (kaset media SMTC Windows / `playerctl` Linux), **Playlist Spotify** (pin playlist publik lengkap dengan cover, daftar lagu, kontrol transport, & gelombang stereo), **Papan coret**, **Kalkulator**, **Pet** |
+| **Fun** | **Sedang diputar** (kaset media SMTC Windows / `playerctl` Linux), **Playlist Spotify** (pin playlist atau album publik dengan cover lokal, daftar lagu, kontrol transport SMTC, gelombang stereo, auto-play ke Spotify Desktop beserta auto-minimize jendela), **Papan coret**, **Kalkulator**, **Pet** |
 | **Dekor** | **Jendela** (langit & cuaca dinamis), **Cuaca & suhu** (°C/°F + prakiraan 4 hari via Open-Meteo), **Bingkai foto** (1 bingkai tunggal dengan 7 gaya frame & drag-and-drop gambar), **Rak**, **Kartu nama** |
 
 ---
@@ -215,8 +215,8 @@ Catatan untuk pengguna Linux:
 ```bash
 npm install
 npm run tauri dev            # jalankan mode pengembangan desktop
-npm run release:win          # build installer NSIS Windows (.exe)
-npx tauri build --no-bundle  # build binary standalone tanpa bundler installer
+npm run release:win          # build installer NSIS Windows (.exe) di src-tauri/target/release/bundle/nsis/
+npx tauri build --no-bundle  # build binary standalone di src-tauri/target/release/peg-dock.exe
 npm test                     # jalankan tes Vitest (ICS parser & kontras tema)
 npm run typecheck            # cek TypeScript (tsc --noEmit)
 npm run build                # build frontend produksi (dist/)
