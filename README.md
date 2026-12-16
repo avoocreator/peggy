@@ -12,6 +12,7 @@
 
   <p>
     <a href="#unduh--instalasi">Unduh</a> ·
+    <a href="#cara-kerja-peg-dock">Cara Kerja</a> ·
     <a href="#fitur-utama">Fitur</a> ·
     <a href="#pet--wardrobe">Pet & Aset</a> ·
     <a href="#29-widget">Widget</a> ·
@@ -43,6 +44,8 @@ Peg-Dock terdiri dari tiga permukaan yang berjalan dalam satu aplikasi ringan:
 1. **Papan Pegboard Desktop** (`always-on-bottom`): papan latar di desktop yang mulai dalam keadaan kosong. Kamu bisa memakai template awal (**Fokus**, **Kerja**, atau **Santai**) atau menyusun sendiri dari laci berisi **29 widget**, sticky note, dan pin file.
 2. **Peg-Dock Bar**: bar mengambang di bagian bawah layar berisi aplikasi yang disematkan dan jendela yang sedang terbuka, lengkap dengan tag status baterai, volume (geser atau klik untuk bisu), serta Wi-Fi.
 3. **Catat Cepat (Quick Capture)**: jendela ringkas yang muncul lewat pintasan global untuk langsung menyimpan teks ke Sticky Note, To-Do, atau Jurnal tanpa membuka papan penuh.
+
+> **Alur mulai cepat:** Jalankan Peg-Dock -> pilih template awal atau klik tombol **`＋`** untuk menempel widget -> klik kanan ikon di dock bar untuk menyematkan aplikasi favoritmu.
 
 ---
 
@@ -151,16 +154,16 @@ Laci widget mendukung pencarian dan dibagi ke 5 kategori (ditambah sticky note &
 
 Setiap tema mengubah warna papan, kertas kartu, pola latar belakang, tipografi display, dan pet bawaan. Di Pengaturan kamu juga bisa mengaktifkan mode gelap otomatis berdasarkan jam, atau membuat palet warna sendiri (manual maupun diekstrak langsung dari gambar pilihanmu).
 
-| Tema | Pola Latar | Nuansa | Pet Bawaan |
-| --- | --- | --- | --- |
-| **Sunny Retro Pegboard** | Pegboard | Pegboard mustard, radio terakota | Kucing Calico |
-| **Midnight Lo-Fi Desk** | Pegboard | Navy-charcoal, cahaya lampu hangat | Burung Hantu Mini |
-| **Matcha & Corkboard** | Cork | Papan gabus, kertas kraft, hijau matcha | Capybara Mini |
-| **Y2K Pastel OS** | Grid | Grid lavender, jendela piksel retro | Axolotl |
-| **Japanese Stationery** | Dots | Kertas jurnal titik, merah hanko | Shiba Inu |
-| **Warm Library** | Felt | Flanel hijau tua, aksen kuningan & walnut | Rubah Kecil |
-| **Architect Blueprint** | Blueprint | Grid kobalt, kertas kalkir, kuning teknis | Burung Origami |
-| **Retro CRT / Cyber** | CRT | Dot-matrix hitam, fosfor hijau & amber | Mini CRT-Bot |
+| Tema | Palet | Pola Latar | Nuansa | Pet Bawaan |
+| --- | --- | --- | --- | --- |
+| **Sunny Retro Pegboard** | ![#E8A317](https://img.shields.io/badge/-%20-E8A317?style=flat-square) ![#D2452B](https://img.shields.io/badge/-%20-D2452B?style=flat-square) | Pegboard | Pegboard mustard, radio terakota | Kucing Calico |
+| **Midnight Lo-Fi Desk** | ![#222842](https://img.shields.io/badge/-%20-222842?style=flat-square) ![#FFC24B](https://img.shields.io/badge/-%20-FFC24B?style=flat-square) | Pegboard | Navy-charcoal, cahaya lampu hangat | Burung Hantu Mini |
+| **Matcha & Corkboard** | ![#C99B66](https://img.shields.io/badge/-%20-C99B66?style=flat-square) ![#4F7F2E](https://img.shields.io/badge/-%20-4F7F2E?style=flat-square) | Cork | Papan gabus, kertas kraft, hijau matcha | Capybara Mini |
+| **Y2K Pastel OS** | ![#DCD0F7](https://img.shields.io/badge/-%20-DCD0F7?style=flat-square) ![#D42A80](https://img.shields.io/badge/-%20-D42A80?style=flat-square) | Grid | Grid lavender, jendela piksel retro | Axolotl |
+| **Japanese Stationery** | ![#F4ECDA](https://img.shields.io/badge/-%20-F4ECDA?style=flat-square) ![#C8372D](https://img.shields.io/badge/-%20-C8372D?style=flat-square) | Dots | Kertas jurnal titik, merah hanko | Shiba Inu |
+| **Warm Library** | ![#2F4A3A](https://img.shields.io/badge/-%20-2F4A3A?style=flat-square) ![#B8893A](https://img.shields.io/badge/-%20-B8893A?style=flat-square) | Felt | Flanel hijau tua, aksen kuningan & walnut | Rubah Kecil |
+| **Architect Blueprint** | ![#1D4B99](https://img.shields.io/badge/-%20-1D4B99?style=flat-square) ![#FFE14D](https://img.shields.io/badge/-%20-FFE14D?style=flat-square) | Blueprint | Grid kobalt, kertas kalkir, kuning teknis | Burung Origami |
+| **Retro CRT / Cyber** | ![#0B120D](https://img.shields.io/badge/-%20-0B120D?style=flat-square) ![#FFB000](https://img.shields.io/badge/-%20-FFB000?style=flat-square) | CRT | Dot-matrix hitam, fosfor hijau & amber | Mini CRT-Bot |
 
 ---
 
